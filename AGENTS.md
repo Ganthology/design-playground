@@ -64,3 +64,20 @@ skills:
   - when: "Programmatic route tree building as an alternative to filesystem conventions: rootRoute, index, route, layout, physical, defineVirtualSubtreeConfig. Use with TanStack Router plugin's virtualRouteConfig option."
     use: "@tanstack/virtual-file-routes#virtual-file-routes"
 <!-- intent-skills:end -->
+
+## design-playground
+
+An AI design playground on TanStack Start (React 19, Tailwind v4). Home is a dotted-grid
+canvas of "artboards"; the editor (`/c/$id`) talks to an OpenAI agent that generates
+React + Tailwind designs, previewed in a sandboxed iframe. Designs can be **promoted** into
+the repo as real components + `/showcase/<slug>` routes via a GitHub PR.
+
+- **Run:** `pnpm dev` (port 3000). Build: `pnpm build`. Typecheck: `pnpm exec tsc --noEmit`.
+  After adding/removing routes: `pnpm run generate-routes`.
+- **Style:** keep chrome neutral and minimal — generated designs supply the colour. Tokens
+  and helpers live in `src/styles.css`. Use relative imports; icons from `lucide-react`.
+- **Server functions** (`src/server/*`): load Node/secret deps via dynamic `import()` inside
+  the handler (no client leakage); keep return types JSON-serialisable.
+- **Persistence:** creations are JSON under `data/creations/` (gitignored). Never commit
+  `data/` or `.env`.
+- **Adding or generating components? Read [docs/components.md](docs/components.md).**
