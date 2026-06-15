@@ -1,0 +1,147 @@
+@import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap");
+@import "tailwindcss";
+
+/* ── Design tokens (the drafting table) ───────────────────────────────── */
+@theme {
+  --font-sans: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-paper: #fbfbfa;
+  --color-paper-2: #f4f4f2;
+  --color-ink: #18181b;
+  --color-ink-soft: #6b6b72;
+  --color-line: rgba(24, 24, 27, 0.09);
+  --color-line-strong: rgba(24, 24, 27, 0.16);
+  --color-dot: rgba(24, 24, 27, 0.14);
+  --color-accent: #3e63dd;
+  --color-accent-soft: rgba(62, 99, 221, 0.1);
+  --color-draft: #9b9ba3;
+  --color-open: #d97706;
+  --color-merged: #16a34a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  background-color: var(--color-paper);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ── The drafting surface ─────────────────────────────────────────────── */
+.dot-grid {
+  background-color: var(--color-paper);
+  background-image: radial-gradient(var(--color-dot) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-position: -1px -1px;
+}
+
+/* ── Registration marks: the signature corner ticks on every artboard ── */
+.reg-marks {
+  position: relative;
+}
+.reg-marks::before,
+.reg-marks::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  pointer-events: none;
+  /* top-left + bottom-right via one layer, top-right + bottom-left via the other */
+}
+.reg-marks::before {
+  background:
+    linear-gradient(var(--color-line-strong), var(--color-line-strong)) left 0 top 0 / 9px 1px,
+    linear-gradient(var(--color-line-strong), var(--color-line-strong)) left 0 top 0 / 1px 9px,
+    linear-gradient(var(--color-line-strong), var(--color-line-strong)) right 0 bottom 0 / 9px 1px,
+    linear-gradient(var(--color-line-strong), var(--color-line-strong)) right 0 bottom 0 / 1px 9px;
+  background-repeat: no-repeat;
+}
+.reg-marks::after {
+  background:
+    linear-gradient(var(--color-line-strong), var(--color-line-strong)) right 0 top 0 / 9px 1px,
+    linear-gradient(var(--color-line-strong), var(--color-line-strong)) right 0 top 0 / 1px 9px,
+    linear-gradient(var(--color-line-strong), var(--color-line-strong)) left 0 bottom 0 / 9px 1px,
+    linear-gradient(var(--color-line-strong), var(--color-line-strong)) left 0 bottom 0 / 1px 9px;
+  background-repeat: no-repeat;
+}
+
+/* ── Floating command rail (frosted) ──────────────────────────────────── */
+.command-rail {
+  background: rgba(251, 251, 250, 0.72);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  border: 1px solid var(--color-line);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.8) inset,
+    0 12px 32px rgba(24, 24, 27, 0.1),
+    0 2px 8px rgba(24, 24, 27, 0.06);
+}
+
+/* ── Mono utility label ───────────────────────────────────────────────── */
+.label-mono {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
+  color: var(--color-ink-soft);
+}
+
+/* ── Motion ───────────────────────────────────────────────────────────── */
+.rise-in {
+  animation: rise-in 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.shimmer {
+  background: linear-gradient(
+    100deg,
+    var(--color-paper-2) 30%,
+    rgba(255, 255, 255, 0.9) 50%,
+    var(--color-paper-2) 70%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+*:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
