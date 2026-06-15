@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ShowcaseArtboardXLL8UzeCRouteImport } from './routes/showcase.artboard-xLL8UzeC'
 import { Route as CIdRouteImport } from './routes/c.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -17,6 +18,12 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ShowcaseArtboardXLL8UzeCRoute =
+  ShowcaseArtboardXLL8UzeCRouteImport.update({
+    id: '/showcase/artboard-xLL8UzeC',
+    path: '/showcase/artboard-xLL8UzeC',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const CIdRoute = CIdRouteImport.update({
   id: '/c/$id',
   path: '/c/$id',
@@ -26,27 +33,31 @@ const CIdRoute = CIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/c/$id': typeof CIdRoute
+  '/showcase/artboard-xLL8UzeC': typeof ShowcaseArtboardXLL8UzeCRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/c/$id': typeof CIdRoute
+  '/showcase/artboard-xLL8UzeC': typeof ShowcaseArtboardXLL8UzeCRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/c/$id': typeof CIdRoute
+  '/showcase/artboard-xLL8UzeC': typeof ShowcaseArtboardXLL8UzeCRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/c/$id'
+  fullPaths: '/' | '/c/$id' | '/showcase/artboard-xLL8UzeC'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/c/$id'
-  id: '__root__' | '/' | '/c/$id'
+  to: '/' | '/c/$id' | '/showcase/artboard-xLL8UzeC'
+  id: '__root__' | '/' | '/c/$id' | '/showcase/artboard-xLL8UzeC'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CIdRoute: typeof CIdRoute
+  ShowcaseArtboardXLL8UzeCRoute: typeof ShowcaseArtboardXLL8UzeCRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -56,6 +67,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/showcase/artboard-xLL8UzeC': {
+      id: '/showcase/artboard-xLL8UzeC'
+      path: '/showcase/artboard-xLL8UzeC'
+      fullPath: '/showcase/artboard-xLL8UzeC'
+      preLoaderRoute: typeof ShowcaseArtboardXLL8UzeCRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/c/$id': {
@@ -71,6 +89,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CIdRoute: CIdRoute,
+  ShowcaseArtboardXLL8UzeCRoute: ShowcaseArtboardXLL8UzeCRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
