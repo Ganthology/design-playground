@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ShowcaseGlossyCtaKitGlsCTAktRouteImport } from './routes/showcase.glossy-cta-kit-GlsCTAkt'
 import { Route as CIdRouteImport } from './routes/c.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -17,6 +18,12 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ShowcaseGlossyCtaKitGlsCTAktRoute =
+  ShowcaseGlossyCtaKitGlsCTAktRouteImport.update({
+    id: '/showcase/glossy-cta-kit-GlsCTAkt',
+    path: '/showcase/glossy-cta-kit-GlsCTAkt',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const CIdRoute = CIdRouteImport.update({
   id: '/c/$id',
   path: '/c/$id',
@@ -26,27 +33,31 @@ const CIdRoute = CIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/c/$id': typeof CIdRoute
+  '/showcase/glossy-cta-kit-GlsCTAkt': typeof ShowcaseGlossyCtaKitGlsCTAktRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/c/$id': typeof CIdRoute
+  '/showcase/glossy-cta-kit-GlsCTAkt': typeof ShowcaseGlossyCtaKitGlsCTAktRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/c/$id': typeof CIdRoute
+  '/showcase/glossy-cta-kit-GlsCTAkt': typeof ShowcaseGlossyCtaKitGlsCTAktRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/c/$id'
+  fullPaths: '/' | '/c/$id' | '/showcase/glossy-cta-kit-GlsCTAkt'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/c/$id'
-  id: '__root__' | '/' | '/c/$id'
+  to: '/' | '/c/$id' | '/showcase/glossy-cta-kit-GlsCTAkt'
+  id: '__root__' | '/' | '/c/$id' | '/showcase/glossy-cta-kit-GlsCTAkt'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CIdRoute: typeof CIdRoute
+  ShowcaseGlossyCtaKitGlsCTAktRoute: typeof ShowcaseGlossyCtaKitGlsCTAktRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -56,6 +67,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/showcase/glossy-cta-kit-GlsCTAkt': {
+      id: '/showcase/glossy-cta-kit-GlsCTAkt'
+      path: '/showcase/glossy-cta-kit-GlsCTAkt'
+      fullPath: '/showcase/glossy-cta-kit-GlsCTAkt'
+      preLoaderRoute: typeof ShowcaseGlossyCtaKitGlsCTAktRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/c/$id': {
@@ -71,6 +89,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CIdRoute: CIdRoute,
+  ShowcaseGlossyCtaKitGlsCTAktRoute: ShowcaseGlossyCtaKitGlsCTAktRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
