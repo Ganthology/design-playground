@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ShowcaseRainbowBorderButtonRouteImport } from './routes/showcase.RainbowBorderButton'
 import { Route as ShowcaseGlossyCTAKitRouteImport } from './routes/showcase.GlossyCTAKit'
 import { Route as CIdRouteImport } from './routes/c.$id'
 
@@ -18,6 +19,12 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ShowcaseRainbowBorderButtonRoute =
+  ShowcaseRainbowBorderButtonRouteImport.update({
+    id: '/showcase/RainbowBorderButton',
+    path: '/showcase/RainbowBorderButton',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ShowcaseGlossyCTAKitRoute = ShowcaseGlossyCTAKitRouteImport.update({
   id: '/showcase/GlossyCTAKit',
   path: '/showcase/GlossyCTAKit',
@@ -33,30 +40,47 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/c/$id': typeof CIdRoute
   '/showcase/GlossyCTAKit': typeof ShowcaseGlossyCTAKitRoute
+  '/showcase/RainbowBorderButton': typeof ShowcaseRainbowBorderButtonRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/c/$id': typeof CIdRoute
   '/showcase/GlossyCTAKit': typeof ShowcaseGlossyCTAKitRoute
+  '/showcase/RainbowBorderButton': typeof ShowcaseRainbowBorderButtonRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/c/$id': typeof CIdRoute
   '/showcase/GlossyCTAKit': typeof ShowcaseGlossyCTAKitRoute
+  '/showcase/RainbowBorderButton': typeof ShowcaseRainbowBorderButtonRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/c/$id' | '/showcase/GlossyCTAKit'
+  fullPaths:
+    | '/'
+    | '/c/$id'
+    | '/showcase/GlossyCTAKit'
+    | '/showcase/RainbowBorderButton'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/c/$id' | '/showcase/GlossyCTAKit'
-  id: '__root__' | '/' | '/c/$id' | '/showcase/GlossyCTAKit'
+  to:
+    | '/'
+    | '/c/$id'
+    | '/showcase/GlossyCTAKit'
+    | '/showcase/RainbowBorderButton'
+  id:
+    | '__root__'
+    | '/'
+    | '/c/$id'
+    | '/showcase/GlossyCTAKit'
+    | '/showcase/RainbowBorderButton'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CIdRoute: typeof CIdRoute
   ShowcaseGlossyCTAKitRoute: typeof ShowcaseGlossyCTAKitRoute
+  ShowcaseRainbowBorderButtonRoute: typeof ShowcaseRainbowBorderButtonRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -66,6 +90,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/showcase/RainbowBorderButton': {
+      id: '/showcase/RainbowBorderButton'
+      path: '/showcase/RainbowBorderButton'
+      fullPath: '/showcase/RainbowBorderButton'
+      preLoaderRoute: typeof ShowcaseRainbowBorderButtonRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/showcase/GlossyCTAKit': {
@@ -89,6 +120,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CIdRoute: CIdRoute,
   ShowcaseGlossyCTAKitRoute: ShowcaseGlossyCTAKitRoute,
+  ShowcaseRainbowBorderButtonRoute: ShowcaseRainbowBorderButtonRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
