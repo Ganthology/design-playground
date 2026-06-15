@@ -1,3 +1,5 @@
+import type { JsonValue } from './controls'
+
 export type ChatMessage = {
   role: 'user' | 'assistant'
   content: string
@@ -14,6 +16,8 @@ export type Creation = {
   code: string
   /** Conversation with the design agent. */
   messages: ChatMessage[]
+  /** Resolved values for the design's tweak controls (see lib/controls.ts). */
+  config?: Record<string, JsonValue>
   status: CreationStatus
   prUrl?: string
   branch?: string

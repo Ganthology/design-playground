@@ -73,6 +73,7 @@ export function GridCell({
           {inView ? (
             <PreviewFrame
               code={creation.code}
+              config={creation.config}
               interactive={false}
               viewport={{ width: 1000, height: 1000 }}
             />

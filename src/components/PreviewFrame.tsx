@@ -1,8 +1,13 @@
 import React from 'react'
 import { toSandbox } from '../lib/parse'
+import type { Control, ConfigValues } from '../lib/controls'
 
 type Props = {
   code: string
+  /** Current tweak values; merged over the design's control defaults. */
+  config?: ConfigValues
+  /** Reports the design's declared controls + defaults once it has evaluated. */
+  onControls?: (controls: Control[], defaults: ConfigValues) => void
   /** Interactive (editor) vs. static thumbnail (home grid). */
   interactive?: boolean
   /** Logical viewport the design renders into before being scaled to fit. */
@@ -10,7 +15,7 @@ type Props = {
   className?: string
 }
 
-function buildDoc(code: string): string {
+function buildDoc(code: string, initialConfig: ConfigValues): string {
   const safe = toSandbox(code)
   return `<!doctype html>
 <html>
@@ -24,6 +29,7 @@ function buildDoc(code: string): string {
 <style>html,body{height:100%;margin:0;background:#fff} #root{min-height:100%}
 #err{display:none;position:fixed;inset:0;padding:20px;font:13px/1.5 ui-monospace,monospace;color:#b91c1c;background:#fff;white-space:pre-wrap;overflow:auto}</style>
 <script>
+window.__INITIAL_CONFIG = ${JSON.stringify(initialConfig ?? {})};
 function showError(e){var el=document.getElementById('err');if(el){el.style.display='block';el.textContent='⚠ '+String((e&&e.stack)||(e&&e.message)||e)}try{parent.postMessage({source:'preview',type:'error',message:String((e&&e.message)||e)},'*')}catch(_){}}
 window.addEventListener('error',function(ev){showError(ev.error||ev.message)});
 window.addEventListener('unhandledrejection',function(ev){showError(ev.reason)});
@@ -35,23 +41,48 @@ window.addEventListener('unhandledrejection',function(ev){showError(ev.reason)})
 <script type="text/babel" data-presets="react">
 try {
 ${safe}
-  const root = ReactDOM.createRoot(document.getElementById('root'));
-  root.render(React.createElement(App));
-  try { parent.postMessage({ source: 'preview', type: 'ok' }, '*'); } catch (e) {}
+  var __controls = (typeof controls !== 'undefined' && Array.isArray(controls)) ? controls : [];
+  var __defaults = __controls.reduce(function (a, c) { if (c && c.id != null) a[c.id] = c.default; return a; }, {});
+  var __cfg = Object.assign({}, __defaults, window.__INITIAL_CONFIG || {});
+  var __root = ReactDOM.createRoot(document.getElementById('root'));
+  function __render() { __root.render(React.createElement(App, { config: __cfg })); }
+  __render();
+  try {
+    parent.postMessage({ source: 'preview', type: 'controls', controls: __controls, defaults: __defaults }, '*');
+    parent.postMessage({ source: 'preview', type: 'ok' }, '*');
+    parent.postMessage({ source: 'preview', type: 'ready' }, '*');
+  } catch (e) {}
+  window.addEventListener('message', function (ev) {
+    var d = ev.data || {};
+    if (d.source === 'host' && d.type === 'config') {
+      __cfg = Object.assign({}, __defaults, d.config || {});
+      __render();
+    }
+  });
 } catch (e) { showError(e); }
 </script>
 </body>
 </html>`
 }
 
-export function PreviewFrame({ code, interactive = true, viewport, className }: Props) {
+export function PreviewFrame({ code, config, onControls, interactive = true, viewport, className }: Props) {
   const wrapRef = React.useRef<HTMLDivElement>(null)
+  const iframeRef = React.useRef<HTMLIFrameElement>(null)
   const [scale, setScale] = React.useState(1)
   const [error, setError] = React.useState<string | null>(null)
+  const [ready, setReady] = React.useState(false)
 
-  const doc = React.useMemo(() => buildDoc(code), [code])
+  const configRef = React.useRef<ConfigValues>(config ?? {})
+  configRef.current = config ?? {}
 
-  // Scale the logical viewport to fill the container (thumbnail mode).
+  // The doc only rebuilds when code changes — config changes go over postMessage
+  // so dragging a slider never reloads the iframe.
+  const doc = React.useMemo(() => buildDoc(code, configRef.current), [code])
+
+  React.useEffect(() => {
+    setReady(false)
+  }, [doc])
+
   React.useEffect(() => {
     if (!viewport || !wrapRef.current) return
     const el = wrapRef.current
@@ -62,17 +93,30 @@ export function PreviewFrame({ code, interactive = true, viewport, className }: 
     return () => ro.disconnect()
   }, [viewport])
 
-  // Listen for errors reported from inside the sandbox.
   React.useEffect(() => {
     setError(null)
     const onMsg = (e: MessageEvent) => {
-      if (e.data?.source !== 'preview') return
-      if (e.data.type === 'error') setError(e.data.message)
-      if (e.data.type === 'ok') setError(null)
+      // Ignore messages from other PreviewFrames (the grid mounts many).
+      if (e.source !== iframeRef.current?.contentWindow) return
+      const d = e.data
+      if (d?.source !== 'preview') return
+      if (d.type === 'error') setError(d.message)
+      if (d.type === 'ok') setError(null)
+      if (d.type === 'ready') setReady(true)
+      if (d.type === 'controls') onControls?.(d.controls ?? [], d.defaults ?? {})
     }
     window.addEventListener('message', onMsg)
     return () => window.removeEventListener('message', onMsg)
-  }, [doc])
+  }, [doc, onControls])
+
+  // Push live config into the sandbox once it is ready and whenever it changes.
+  React.useEffect(() => {
+    if (!ready) return
+    iframeRef.current?.contentWindow?.postMessage(
+      { source: 'host', type: 'config', config: config ?? {} },
+      '*',
+    )
+  }, [config, ready])
 
   const iframeStyle: React.CSSProperties = viewport
     ? {
@@ -87,13 +131,7 @@ export function PreviewFrame({ code, interactive = true, viewport, className }: 
 
   return (
     <div ref={wrapRef} className={className} style={{ position: 'relative', overflow: 'hidden', width: '100%', height: '100%' }}>
-      <iframe
-        key={viewport ? undefined : 'editor'}
-        title="preview"
-        srcDoc={doc}
-        sandbox="allow-scripts"
-        style={iframeStyle}
-      />
+      <iframe ref={iframeRef} title="preview" srcDoc={doc} sandbox="allow-scripts" style={iframeStyle} />
       {error && interactive && (
         <div className="absolute bottom-3 left-3 right-3 rounded-lg border border-red-200 bg-red-50/95 px-3 py-2 font-mono text-xs text-red-700 shadow-sm">
           {error}

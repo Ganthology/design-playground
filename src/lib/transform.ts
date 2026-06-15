@@ -9,21 +9,26 @@ export function slugify(input: string): string {
 }
 
 /**
- * Convert sandbox-contract source (a bare `function App()` with React as a
- * global, no imports) into a real, importable module:
+ * Convert sandbox-contract source (a bare `function App({ config })` with React
+ * as a global, no imports) into a real, importable module:
  *   - prepend `import React from 'react'` so `React.useState` etc. resolve under
  *     the automatic JSX runtime
- *   - append a default export
+ *   - export a default that bakes in the design's tweaked config, so the
+ *     promoted route renders exactly what was on the canvas
  * Tailwind classes are picked up by the app's own Tailwind build, so no CDN is
  * needed once the file lives in the repo.
  */
-export function toModule(code: string): string {
-  const body = code.trim()
-  const hasReactImport = /^\s*import\s+React\b/m.test(body)
-  const hasDefaultExport = /export\s+default\b/.test(body)
+export function toModule(code: string, config?: Record<string, unknown>): string {
+  const body = code
+    .replace(/^\s*import[^\n]*\n/gm, '') // drop any imports; we add React ourselves
+    .replace(/\n?\s*export\s+default\s+App\s*;?\s*$/m, '') // drop a stray default export
+    .trim()
+  const head = "import React from 'react'\n\n"
 
-  const head = hasReactImport ? '' : "import React from 'react'\n\n"
-  const tail = hasDefaultExport ? '' : '\n\nexport default App\n'
+  const hasConfig = config && Object.keys(config).length > 0
+  const tail = hasConfig
+    ? `\n\nconst __config = ${JSON.stringify(config, null, 2)}\n\nexport default function PromotedDesign() {\n  return <App config={__config} />\n}\n`
+    : '\n\nexport default App\n'
 
   return `${head}${body}${tail}`
 }

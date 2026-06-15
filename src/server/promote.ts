@@ -44,7 +44,11 @@ export const Route = createFileRoute('${routePath}')({
     try {
       // Write the real, importable files.
       await fs.mkdir(path.join(root, 'src/components/generated'), { recursive: true })
-      await fs.writeFile(path.join(root, componentRel), toModule(creation.code), 'utf8')
+      await fs.writeFile(
+        path.join(root, componentRel),
+        toModule(creation.code, creation.config as Record<string, unknown> | undefined),
+        'utf8',
+      )
       await fs.writeFile(path.join(root, routeRel), routeSource, 'utf8')
 
       // Branch, commit, push, open PR — then return to the base branch.

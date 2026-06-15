@@ -35,6 +35,7 @@ function Home() {
       cell,
       code: STARTER_CODE,
       messages: [],
+      config: {},
       status: 'draft',
       createdAt: now,
       updatedAt: now,

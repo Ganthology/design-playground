@@ -8,6 +8,7 @@ import {
   GitMerge,
   GitPullRequest,
   Loader2,
+  Sliders,
 } from 'lucide-react'
 import { getCreation, saveCreation } from '../server/creations'
 import { generateDesign } from '../server/generate'
@@ -15,7 +16,9 @@ import { promoteCreation } from '../server/promote'
 import { PreviewFrame } from '../components/PreviewFrame'
 import { CommandRail } from '../components/BottomBar'
 import { CodePanel } from '../components/CodePanel'
+import { TweakPanel } from '../components/TweakPanel'
 import { STARTER_CODE, type ChatMessage, type Creation } from '../lib/types'
+import { controlDefaults, reconcileConfig, type Control, type ConfigValues, type JsonValue } from '../lib/controls'
 
 export const Route = createFileRoute('/c/$id')({
   loader: async ({ params }) => {
@@ -42,7 +45,11 @@ function Editor() {
   const [busy, setBusy] = React.useState(false)
   const [promoting, setPromoting] = React.useState(false)
   const [showCode, setShowCode] = React.useState(false)
+  const [showTweak, setShowTweak] = React.useState(false)
+  const [controls, setControls] = React.useState<Control[]>([])
   const [notice, setNotice] = React.useState<string | null>(null)
+
+  const config: ConfigValues = (c.config as ConfigValues) ?? {}
   const inputRef = React.useRef<HTMLInputElement>(null)
   const saveTimer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
@@ -105,6 +112,22 @@ function Editor() {
     }
   }
 
+  // The design reports its own controls when it loads; keep values for controls
+  // that still exist, adopt new defaults, drop stale ones.
+  const handleControls = React.useCallback((next: Control[], defaults: ConfigValues) => {
+    setControls(next)
+    const merged = reconcileConfig(next, defaults, (cRef.current.config as ConfigValues) ?? {})
+    patch({ config: merged }, 'debounce')
+  }, [])
+
+  function setControlValue(id: string, value: JsonValue) {
+    patch({ config: { ...((cRef.current.config as ConfigValues) ?? {}), [id]: value } }, 'debounce')
+  }
+
+  function resetControls() {
+    patch({ config: controlDefaults(controls) }, 'now')
+  }
+
   return (
     <main className="dot-grid relative h-screen w-full overflow-hidden">
       {/* top-left: back + editable filename + status */}
@@ -129,8 +152,23 @@ function Editor() {
         </div>
       </div>
 
-      {/* top-right: promote / PR links */}
-      <div className="fixed right-4 top-4 z-30 flex items-center gap-2">
+      {/* top-right: tweak + promote / PR links (slides aside when the panel opens) */}
+      <div
+        className={`fixed top-4 z-40 flex items-center gap-2 transition-[right] duration-300 ${
+          showTweak ? 'right-[336px]' : 'right-4'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => setShowTweak((s) => !s)}
+          aria-pressed={showTweak}
+          className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium shadow-sm backdrop-blur transition ${
+            showTweak ? 'border-ink bg-ink text-white' : 'border-line bg-white/80 text-ink hover:bg-white'
+          }`}
+        >
+          <Sliders className="size-4" strokeWidth={1.75} />
+          Tweak
+        </button>
         {c.status === 'draft' ? (
           <button
             type="button"
@@ -171,7 +209,11 @@ function Editor() {
       </div>
 
       {/* the artboard */}
-      <div className="absolute inset-0 flex items-center justify-center px-6 pb-28 pt-20">
+      <div
+        className={`absolute inset-0 flex items-center justify-center px-6 pb-28 pt-20 transition-[padding] duration-300 ${
+          showTweak ? 'pr-[344px]' : ''
+        }`}
+      >
         <div className="reg-marks relative h-full max-h-[820px] w-full max-w-5xl">
           <div className="size-full overflow-hidden rounded-2xl border border-line bg-white shadow-[0_24px_60px_rgba(24,24,27,0.10)]">
             {busy ? (
@@ -182,11 +224,21 @@ function Editor() {
                 </div>
               </div>
             ) : (
-              <PreviewFrame code={c.code} interactive />
+              <PreviewFrame code={c.code} interactive config={config} onControls={handleControls} />
             )}
           </div>
         </div>
       </div>
+
+      {showTweak && (
+        <TweakPanel
+          controls={controls}
+          values={config}
+          onChange={setControlValue}
+          onReset={resetControls}
+          onClose={() => setShowTweak(false)}
+        />
+      )}
 
       {showCode && (
         <CodePanel code={c.code} onChange={(code) => patch({ code }, 'debounce')} onClose={() => setShowCode(false)} />
