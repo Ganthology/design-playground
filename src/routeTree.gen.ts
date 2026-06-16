@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ShowcaseRainbowBorderButtonRouteImport } from './routes/showcase.RainbowBorderButton'
+import { Route as ShowcaseGooeyBlobLoaderRouteImport } from './routes/showcase.GooeyBlobLoader'
 import { Route as ShowcaseGlossyCTAKitRouteImport } from './routes/showcase.GlossyCTAKit'
 import { Route as CIdRouteImport } from './routes/c.$id'
 
@@ -25,6 +26,11 @@ const ShowcaseRainbowBorderButtonRoute =
     path: '/showcase/RainbowBorderButton',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ShowcaseGooeyBlobLoaderRoute = ShowcaseGooeyBlobLoaderRouteImport.update({
+  id: '/showcase/GooeyBlobLoader',
+  path: '/showcase/GooeyBlobLoader',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ShowcaseGlossyCTAKitRoute = ShowcaseGlossyCTAKitRouteImport.update({
   id: '/showcase/GlossyCTAKit',
   path: '/showcase/GlossyCTAKit',
@@ -40,12 +46,14 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/c/$id': typeof CIdRoute
   '/showcase/GlossyCTAKit': typeof ShowcaseGlossyCTAKitRoute
+  '/showcase/GooeyBlobLoader': typeof ShowcaseGooeyBlobLoaderRoute
   '/showcase/RainbowBorderButton': typeof ShowcaseRainbowBorderButtonRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/c/$id': typeof CIdRoute
   '/showcase/GlossyCTAKit': typeof ShowcaseGlossyCTAKitRoute
+  '/showcase/GooeyBlobLoader': typeof ShowcaseGooeyBlobLoaderRoute
   '/showcase/RainbowBorderButton': typeof ShowcaseRainbowBorderButtonRoute
 }
 export interface FileRoutesById {
@@ -53,6 +61,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/c/$id': typeof CIdRoute
   '/showcase/GlossyCTAKit': typeof ShowcaseGlossyCTAKitRoute
+  '/showcase/GooeyBlobLoader': typeof ShowcaseGooeyBlobLoaderRoute
   '/showcase/RainbowBorderButton': typeof ShowcaseRainbowBorderButtonRoute
 }
 export interface FileRouteTypes {
@@ -61,18 +70,21 @@ export interface FileRouteTypes {
     | '/'
     | '/c/$id'
     | '/showcase/GlossyCTAKit'
+    | '/showcase/GooeyBlobLoader'
     | '/showcase/RainbowBorderButton'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/c/$id'
     | '/showcase/GlossyCTAKit'
+    | '/showcase/GooeyBlobLoader'
     | '/showcase/RainbowBorderButton'
   id:
     | '__root__'
     | '/'
     | '/c/$id'
     | '/showcase/GlossyCTAKit'
+    | '/showcase/GooeyBlobLoader'
     | '/showcase/RainbowBorderButton'
   fileRoutesById: FileRoutesById
 }
@@ -80,6 +92,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CIdRoute: typeof CIdRoute
   ShowcaseGlossyCTAKitRoute: typeof ShowcaseGlossyCTAKitRoute
+  ShowcaseGooeyBlobLoaderRoute: typeof ShowcaseGooeyBlobLoaderRoute
   ShowcaseRainbowBorderButtonRoute: typeof ShowcaseRainbowBorderButtonRoute
 }
 
@@ -97,6 +110,13 @@ declare module '@tanstack/react-router' {
       path: '/showcase/RainbowBorderButton'
       fullPath: '/showcase/RainbowBorderButton'
       preLoaderRoute: typeof ShowcaseRainbowBorderButtonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/showcase/GooeyBlobLoader': {
+      id: '/showcase/GooeyBlobLoader'
+      path: '/showcase/GooeyBlobLoader'
+      fullPath: '/showcase/GooeyBlobLoader'
+      preLoaderRoute: typeof ShowcaseGooeyBlobLoaderRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/showcase/GlossyCTAKit': {
@@ -120,6 +140,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CIdRoute: CIdRoute,
   ShowcaseGlossyCTAKitRoute: ShowcaseGlossyCTAKitRoute,
+  ShowcaseGooeyBlobLoaderRoute: ShowcaseGooeyBlobLoaderRoute,
   ShowcaseRainbowBorderButtonRoute: ShowcaseRainbowBorderButtonRoute,
 }
 export const routeTree = rootRouteImport
