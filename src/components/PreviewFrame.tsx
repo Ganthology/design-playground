@@ -25,7 +25,21 @@ function buildDoc(code: string, initialConfig: ConfigValues): string {
 <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
 <script src="https://unpkg.com/@tailwindcss/browser@4"></script>
-<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone@7/babel.min.js"></script>
+<script>
+// Force the *classic* JSX runtime (React.createElement against the UMD global).
+// Recent @babel/preset-react defaults to the automatic runtime, which injects
+// \`import { jsx } from "react/jsx-runtime"\` — illegal in a plain (non-module)
+// script, so a fresh browser fetching the latest Babel would throw
+// "Cannot use import statement outside a module". Pinning the runtime keeps the
+// sandbox working regardless of which Babel version unpkg serves.
+// Reference the bundled preset object via Babel.availablePresets — passing the
+// string 'react' here makes Babel try to *resolve* it as a module path
+// ("Cannot load preset react relative to / in a browser").
+Babel.registerPreset('react-classic', {
+  presets: [[Babel.availablePresets['react'], { runtime: 'classic' }]],
+});
+</script>
 <style>html,body{height:100%;margin:0;background:#fff} #root{min-height:100%}
 #err{display:none;position:fixed;inset:0;padding:20px;font:13px/1.5 ui-monospace,monospace;color:#b91c1c;background:#fff;white-space:pre-wrap;overflow:auto}</style>
 <script>
@@ -38,7 +52,7 @@ window.addEventListener('unhandledrejection',function(ev){showError(ev.reason)})
 <body>
 <div id="root"></div>
 <div id="err"></div>
-<script type="text/babel" data-presets="react">
+<script type="text/babel" data-presets="react-classic">
 try {
 ${safe}
   var __controls = (typeof controls !== 'undefined' && Array.isArray(controls)) ? controls : [];
