@@ -1,0 +1,19 @@
+{
+  "id": "GlsyCTAKt",
+  "title": "Glossy CTA Kit",
+  "cell": 1,
+  "module": "GlossyCTAKit",
+  "config": {
+    "colourway": "Creator Green",
+    "accent": "#7c3aed",
+    "ctaLabel": "Get started",
+    "checked": true
+  },
+  "messages": [],
+  "status": "merged",
+  "prUrl": "https://github.com/Ganthology/design-playground/pull/2",
+  "routePath": "/showcase/GlossyCTAKit",
+  "filePath": "src/components/generated/GlossyCTAKit.tsx",
+  "createdAt": "2026-06-01T10:00:00Z",
+  "updatedAt": "2026-06-10T12:00:00Z"
+}

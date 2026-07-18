@@ -1,0 +1,21 @@
+{
+  "id": "RbBdBntn",
+  "title": "Rainbow Border Button",
+  "cell": 0,
+  "module": "RainbowBorderButton",
+  "config": {
+    "label": "Sign up",
+    "palette": "Spectrum",
+    "speed": 0.9,
+    "borderWidth": 2.5,
+    "radius": "Pill",
+    "glow": true
+  },
+  "messages": [],
+  "status": "merged",
+  "prUrl": "https://github.com/Ganthology/design-playground/pull/4",
+  "routePath": "/showcase/RainbowBorderButton",
+  "filePath": "src/components/generated/RainbowBorderButton.tsx",
+  "createdAt": "2026-06-15T09:04:11Z",
+  "updatedAt": "2026-06-15T17:04:23Z"
+}
