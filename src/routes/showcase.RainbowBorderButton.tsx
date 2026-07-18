@@ -1,6 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router'
-import Design from '../components/generated/RainbowBorderButton'
+import { lazy, Suspense } from 'react'
+
+const Design = lazy(() => import('../components/generated/RainbowBorderButton'))
 
 export const Route = createFileRoute('/showcase/RainbowBorderButton')({
-  component: Design,
+  component: () => (
+    <Suspense fallback={null}>
+      <Design />
+    </Suspense>
+  ),
 })

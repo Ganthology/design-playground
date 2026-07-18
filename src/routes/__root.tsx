@@ -1,4 +1,4 @@
-import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
+import { HeadContent, Link, Scripts, createRootRoute } from '@tanstack/react-router'
 
 import appCss from '../styles.css?url'
 
@@ -13,6 +13,7 @@ export const Route = createRootRoute({
     links: [{ rel: 'stylesheet', href: appCss }],
   }),
   shellComponent: RootDocument,
+  notFoundComponent: NotFound,
 })
 
 function RootDocument({ children }: { children: React.ReactNode }) {
@@ -26,5 +27,27 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <Scripts />
       </body>
     </html>
+  )
+}
+
+function NotFound() {
+  return (
+    <main className="grid min-h-svh place-items-center px-6">
+      <div className="text-center">
+        <p className="font-mono text-sm text-[var(--color-ink-soft)]">404</p>
+        <h1 className="mt-2 text-2xl font-medium tracking-tight text-[var(--color-ink)]">
+          Not found
+        </h1>
+        <p className="mt-2 text-sm text-[var(--color-ink-soft)]">
+          No route matches this URL.
+        </p>
+        <Link
+          to="/"
+          className="mt-6 inline-block text-sm text-[var(--color-accent)] underline-offset-4 hover:underline"
+        >
+          Back to canvas
+        </Link>
+      </div>
+    </main>
   )
 }

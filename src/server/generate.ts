@@ -1,11 +1,13 @@
 import { createServerFn } from '@tanstack/react-start'
-import { parseGeneration } from '../lib/parse'
+import { parseGeneration, stripCodeFences } from '../lib/parse'
 import type { ChatMessage } from '../lib/types'
 
 export type GenerateInput = {
   prompt: string
   currentCode?: string
   history?: ChatMessage[]
+  /** When true, skip few-shot and focus on fixing the provided code. */
+  repair?: boolean
 }
 
 export type GenerateResult = {
@@ -17,6 +19,38 @@ export type GenerateResult = {
   mocked: boolean
 }
 
+const FEW_SHOT = `
+Example of a strong design (structure only — invent new visuals for each request):
+
+\`\`\`jsx
+const controls = [
+  { id: 'label', label: 'Button label', type: 'text', default: 'Sign up' },
+  { id: 'speed', label: 'Spin time', type: 'range', default: 0.9, min: 0.3, max: 3, step: 0.1, unit: 's' },
+  { id: 'glow', label: 'Glow', type: 'toggle', default: true },
+]
+
+function App({ config = {} }) {
+  const label = config.label ?? 'Sign up'
+  const speed = config.speed ?? 0.9
+  const glow = config.glow ?? true
+  return (
+    <div className="flex min-h-screen w-full items-center justify-center bg-neutral-100 p-8">
+      <button
+        type="button"
+        className="rounded-full bg-neutral-900 px-8 py-3 text-sm font-medium text-white"
+        style={{
+          boxShadow: glow ? '0 0 24px rgba(99,102,241,0.45)' : 'none',
+          transitionDuration: speed + 's',
+        }}
+      >
+        {label}
+      </button>
+    </div>
+  )
+}
+\`\`\`
+`
+
 const SYSTEM_PROMPT = `You are a senior product designer and front-end engineer generating a single self-contained React component that renders in a live preview sandbox.
 
 Reply with ONE short title line (3-6 words, no punctuation) describing the design, then ONE fenced \`\`\`jsx code block containing the component. Nothing else.
@@ -27,6 +61,7 @@ Code rules:
 - Style with Tailwind CSS utility classes. No external UI libraries, no CDN links, no network/fetch, no external image URLs. For imagery use inline SVG, gradients, emoji, or solid colour blocks. For animation use Tailwind classes or a <style> tag with @keyframes.
 - Polished, modern and intentional; fill the artboard. Default to a clean light aesthetic unless the request says otherwise.
 - When changing an existing design, modify the provided current code and return the FULL updated component.
+- Prefer distinctive motion and composition over generic purple gradients or cream/serif landing tropes.
 
 Tweak controls (always include these):
 - Above App, define: const controls = [ ... ] — 3 to 6 knobs a designer would actually want for THIS specific design.
@@ -41,19 +76,33 @@ Tweak controls (always include these):
     const { start = "#f97316", stop = "#db2777", angle = 135 } = config.grad ?? {}
     const speed = config.speed ?? 2
 - Apply the values to REAL styles. Tailwind can't take runtime values, so use inline style for anything a control drives: gradients/colours via style backgrounds, animation timing via style animationDuration / animationTimingFunction or a <style> block, etc.
-- Keep the controls list and the in-component fallbacks in sync.`
+- Keep the controls list and the in-component fallbacks in sync.
+${FEW_SHOT}`
+
+const HISTORY_TURNS = 6
 
 function buildMessages(input: GenerateInput) {
   const messages: { role: 'system' | 'user' | 'assistant'; content: string }[] = [
     { role: 'system', content: SYSTEM_PROMPT },
   ]
-  for (const m of input.history ?? []) {
-    messages.push({ role: m.role, content: m.content })
+
+  const history = input.history ?? []
+  const trimmed = history.slice(-HISTORY_TURNS)
+  for (const m of trimmed) {
+    const content =
+      m.role === 'assistant' ? stripCodeFences(m.content) : m.content
+    messages.push({ role: m.role, content })
   }
+
   const hasCode = input.currentCode && input.currentCode.trim().length > 0
-  const userContent = hasCode
-    ? `Here is the current component:\n\n\`\`\`jsx\n${input.currentCode}\n\`\`\`\n\nUpdate it based on this request: ${input.prompt}`
-    : input.prompt
+  let userContent: string
+  if (input.repair && hasCode) {
+    userContent = `Repair this component. Return the FULL fixed component.\n\nCurrent code:\n\n\`\`\`jsx\n${input.currentCode}\n\`\`\`\n\n${input.prompt}`
+  } else if (hasCode) {
+    userContent = `Here is the current component:\n\n\`\`\`jsx\n${input.currentCode}\n\`\`\`\n\nUpdate it based on this request: ${input.prompt}`
+  } else {
+    userContent = input.prompt
+  }
   messages.push({ role: 'user', content: userContent })
   return messages
 }
@@ -108,7 +157,7 @@ export const generateDesign = createServerFn({ method: 'POST' })
 
     const completion = await client.chat.completions.create({
       model,
-      temperature: 0.7,
+      temperature: data.repair ? 0.3 : 0.7,
       messages: buildMessages(data),
     })
 
