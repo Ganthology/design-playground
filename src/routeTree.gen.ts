@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ShowcaseSwimmingPoolLabRouteImport } from './routes/showcase.SwimmingPoolLab'
 import { Route as ShowcaseRainbowBorderButtonRouteImport } from './routes/showcase.RainbowBorderButton'
 import { Route as ShowcaseGooeyBlobLoaderRouteImport } from './routes/showcase.GooeyBlobLoader'
 import { Route as ShowcaseGlossyCTAKitRouteImport } from './routes/showcase.GlossyCTAKit'
@@ -18,6 +19,11 @@ import { Route as CIdRouteImport } from './routes/c.$id'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ShowcaseSwimmingPoolLabRoute = ShowcaseSwimmingPoolLabRouteImport.update({
+  id: '/showcase/SwimmingPoolLab',
+  path: '/showcase/SwimmingPoolLab',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ShowcaseRainbowBorderButtonRoute =
@@ -48,6 +54,7 @@ export interface FileRoutesByFullPath {
   '/showcase/GlossyCTAKit': typeof ShowcaseGlossyCTAKitRoute
   '/showcase/GooeyBlobLoader': typeof ShowcaseGooeyBlobLoaderRoute
   '/showcase/RainbowBorderButton': typeof ShowcaseRainbowBorderButtonRoute
+  '/showcase/SwimmingPoolLab': typeof ShowcaseSwimmingPoolLabRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -55,6 +62,7 @@ export interface FileRoutesByTo {
   '/showcase/GlossyCTAKit': typeof ShowcaseGlossyCTAKitRoute
   '/showcase/GooeyBlobLoader': typeof ShowcaseGooeyBlobLoaderRoute
   '/showcase/RainbowBorderButton': typeof ShowcaseRainbowBorderButtonRoute
+  '/showcase/SwimmingPoolLab': typeof ShowcaseSwimmingPoolLabRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -63,6 +71,7 @@ export interface FileRoutesById {
   '/showcase/GlossyCTAKit': typeof ShowcaseGlossyCTAKitRoute
   '/showcase/GooeyBlobLoader': typeof ShowcaseGooeyBlobLoaderRoute
   '/showcase/RainbowBorderButton': typeof ShowcaseRainbowBorderButtonRoute
+  '/showcase/SwimmingPoolLab': typeof ShowcaseSwimmingPoolLabRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -72,6 +81,7 @@ export interface FileRouteTypes {
     | '/showcase/GlossyCTAKit'
     | '/showcase/GooeyBlobLoader'
     | '/showcase/RainbowBorderButton'
+    | '/showcase/SwimmingPoolLab'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -79,6 +89,7 @@ export interface FileRouteTypes {
     | '/showcase/GlossyCTAKit'
     | '/showcase/GooeyBlobLoader'
     | '/showcase/RainbowBorderButton'
+    | '/showcase/SwimmingPoolLab'
   id:
     | '__root__'
     | '/'
@@ -86,6 +97,7 @@ export interface FileRouteTypes {
     | '/showcase/GlossyCTAKit'
     | '/showcase/GooeyBlobLoader'
     | '/showcase/RainbowBorderButton'
+    | '/showcase/SwimmingPoolLab'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -94,6 +106,7 @@ export interface RootRouteChildren {
   ShowcaseGlossyCTAKitRoute: typeof ShowcaseGlossyCTAKitRoute
   ShowcaseGooeyBlobLoaderRoute: typeof ShowcaseGooeyBlobLoaderRoute
   ShowcaseRainbowBorderButtonRoute: typeof ShowcaseRainbowBorderButtonRoute
+  ShowcaseSwimmingPoolLabRoute: typeof ShowcaseSwimmingPoolLabRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -103,6 +116,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/showcase/SwimmingPoolLab': {
+      id: '/showcase/SwimmingPoolLab'
+      path: '/showcase/SwimmingPoolLab'
+      fullPath: '/showcase/SwimmingPoolLab'
+      preLoaderRoute: typeof ShowcaseSwimmingPoolLabRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/showcase/RainbowBorderButton': {
@@ -142,6 +162,7 @@ const rootRouteChildren: RootRouteChildren = {
   ShowcaseGlossyCTAKitRoute: ShowcaseGlossyCTAKitRoute,
   ShowcaseGooeyBlobLoaderRoute: ShowcaseGooeyBlobLoaderRoute,
   ShowcaseRainbowBorderButtonRoute: ShowcaseRainbowBorderButtonRoute,
+  ShowcaseSwimmingPoolLabRoute: ShowcaseSwimmingPoolLabRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
