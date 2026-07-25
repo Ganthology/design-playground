@@ -14,3 +14,7 @@ todos.json
 
 # design-playground: persisted creations live on disk, not in the repo
 data/
+
+.dev.vars*
+!.dev.vars.example
+!.env.example
