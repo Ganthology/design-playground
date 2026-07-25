@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ShowcaseRainbowBorderButtonRouteImport } from './routes/showcase.RainbowBorderButton'
 import { Route as ShowcaseGooeyBlobLoaderRouteImport } from './routes/showcase.GooeyBlobLoader'
 import { Route as ShowcaseGlossyCTAKitRouteImport } from './routes/showcase.GlossyCTAKit'
+import { Route as ShowcaseAquaVoiceCTAKitRouteImport } from './routes/showcase.AquaVoiceCTAKit'
 import { Route as CIdRouteImport } from './routes/c.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -36,6 +37,11 @@ const ShowcaseGlossyCTAKitRoute = ShowcaseGlossyCTAKitRouteImport.update({
   path: '/showcase/GlossyCTAKit',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ShowcaseAquaVoiceCTAKitRoute = ShowcaseAquaVoiceCTAKitRouteImport.update({
+  id: '/showcase/AquaVoiceCTAKit',
+  path: '/showcase/AquaVoiceCTAKit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CIdRoute = CIdRouteImport.update({
   id: '/c/$id',
   path: '/c/$id',
@@ -45,6 +51,7 @@ const CIdRoute = CIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/c/$id': typeof CIdRoute
+  '/showcase/AquaVoiceCTAKit': typeof ShowcaseAquaVoiceCTAKitRoute
   '/showcase/GlossyCTAKit': typeof ShowcaseGlossyCTAKitRoute
   '/showcase/GooeyBlobLoader': typeof ShowcaseGooeyBlobLoaderRoute
   '/showcase/RainbowBorderButton': typeof ShowcaseRainbowBorderButtonRoute
@@ -52,6 +59,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/c/$id': typeof CIdRoute
+  '/showcase/AquaVoiceCTAKit': typeof ShowcaseAquaVoiceCTAKitRoute
   '/showcase/GlossyCTAKit': typeof ShowcaseGlossyCTAKitRoute
   '/showcase/GooeyBlobLoader': typeof ShowcaseGooeyBlobLoaderRoute
   '/showcase/RainbowBorderButton': typeof ShowcaseRainbowBorderButtonRoute
@@ -60,6 +68,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/c/$id': typeof CIdRoute
+  '/showcase/AquaVoiceCTAKit': typeof ShowcaseAquaVoiceCTAKitRoute
   '/showcase/GlossyCTAKit': typeof ShowcaseGlossyCTAKitRoute
   '/showcase/GooeyBlobLoader': typeof ShowcaseGooeyBlobLoaderRoute
   '/showcase/RainbowBorderButton': typeof ShowcaseRainbowBorderButtonRoute
@@ -69,6 +78,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/c/$id'
+    | '/showcase/AquaVoiceCTAKit'
     | '/showcase/GlossyCTAKit'
     | '/showcase/GooeyBlobLoader'
     | '/showcase/RainbowBorderButton'
@@ -76,6 +86,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/c/$id'
+    | '/showcase/AquaVoiceCTAKit'
     | '/showcase/GlossyCTAKit'
     | '/showcase/GooeyBlobLoader'
     | '/showcase/RainbowBorderButton'
@@ -83,6 +94,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/c/$id'
+    | '/showcase/AquaVoiceCTAKit'
     | '/showcase/GlossyCTAKit'
     | '/showcase/GooeyBlobLoader'
     | '/showcase/RainbowBorderButton'
@@ -91,6 +103,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CIdRoute: typeof CIdRoute
+  ShowcaseAquaVoiceCTAKitRoute: typeof ShowcaseAquaVoiceCTAKitRoute
   ShowcaseGlossyCTAKitRoute: typeof ShowcaseGlossyCTAKitRoute
   ShowcaseGooeyBlobLoaderRoute: typeof ShowcaseGooeyBlobLoaderRoute
   ShowcaseRainbowBorderButtonRoute: typeof ShowcaseRainbowBorderButtonRoute
@@ -126,6 +139,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShowcaseGlossyCTAKitRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/showcase/AquaVoiceCTAKit': {
+      id: '/showcase/AquaVoiceCTAKit'
+      path: '/showcase/AquaVoiceCTAKit'
+      fullPath: '/showcase/AquaVoiceCTAKit'
+      preLoaderRoute: typeof ShowcaseAquaVoiceCTAKitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/c/$id': {
       id: '/c/$id'
       path: '/c/$id'
@@ -139,6 +159,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CIdRoute: CIdRoute,
+  ShowcaseAquaVoiceCTAKitRoute: ShowcaseAquaVoiceCTAKitRoute,
   ShowcaseGlossyCTAKitRoute: ShowcaseGlossyCTAKitRoute,
   ShowcaseGooeyBlobLoaderRoute: ShowcaseGooeyBlobLoaderRoute,
   ShowcaseRainbowBorderButtonRoute: ShowcaseRainbowBorderButtonRoute,
