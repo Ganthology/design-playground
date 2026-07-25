@@ -32,3 +32,12 @@ export function toModule(code: string, config?: Record<string, unknown>): string
 
   return `${head}${body}${tail}`
 }
+
+/** Best-effort reverse of `toModule` for reloading promoted source into the sandbox. */
+export function fromModule(source: string): string {
+  return source
+    .replace(/^import\s+React\s+from\s+['"]react['"]\s*;?\s*\n+/m, '')
+    .replace(/\n\nconst __config = [\s\S]*$/m, '')
+    .replace(/\n\nexport\s+default\s+App\s*;?\s*$/m, '')
+    .trim()
+}
