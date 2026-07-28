@@ -1,0 +1,18 @@
+{
+  "id": "GapBanner",
+  "title": "Gap Callout Banner",
+  "cell": 4,
+  "module": "GapCalloutBanner",
+  "config": {
+    "colourway": "Musician Violet",
+    "accent": "#7c3aed",
+    "family": "What Linktree lacks here",
+    "gap": "Linktree's 9–12% commerce cut — this takes 0%."
+  },
+  "messages": [],
+  "status": "merged",
+  "filePath": "src/components/generated/GapCalloutBanner.tsx",
+  "routePath": "/showcase/GapCalloutBanner",
+  "createdAt": "2026-06-01T10:00:00Z",
+  "updatedAt": "2026-07-10T13:00:00Z"
+}

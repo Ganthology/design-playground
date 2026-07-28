@@ -3,18 +3,16 @@ import type { CSSProperties, ReactNode } from 'react'
 
 // Gooey Blob Loader — a loading experience that behaves like living liquid.
 //
-// While loading, a single gooey blob (metaballs fused through an SVG goo filter)
-// breathes at centre and grows with progress. The readout in the middle can be a
-// PERCENTAGE, a counting NUMBER, or a sequence of WORDS that morph through blur.
+// While loading, a gooey metaball (main disc + orbiting satellites through an SVG
+// goo filter) breathes at centre and grows with progress. Readout can be a
+// PERCENTAGE, a counting NUMBER, or WORDS that morph through blur.
 //
-// On reaching the threshold the blob doesn't just vanish: four shards bloom from
-// the four diagonal corners, expand inward, and fuse back together through the goo
-// filter into one full-bleed canvas. That canvas is the *same colour as the blob*,
-// so the loading screen literally becomes the next surface — its colour is the next
-// background. Revealed content then fades in on top.
+// On threshold the *same* main disc is the shared element: satellites absorb into
+// it, goo drops, then that disc scales to cover the viewport. No second blob, no
+// corner shards, no mid-flight canvas fade. Canvas (same fill) mounts only after
+// cover so the handoff is invisible.
 //
-// Motion is pure CSS (keyframes + an inline SVG filter); there is no animation lib.
-// `prefers-reduced-motion` collapses the orbit/fuse choreography into a clean fade.
+// Motion is pure CSS + timers. `prefers-reduced-motion` snaps to the filled stage.
 
 const controls = [
   { id: 'mode', label: 'Readout', type: 'select', default: 'Percentage', options: ['Percentage', 'Number', 'Words'] },
@@ -24,8 +22,6 @@ const controls = [
   { id: 'gooStrength', label: 'Gooeyness', type: 'range', default: 11, min: 5, max: 18, step: 1 },
 ]
 
-// Each palette is a dark loading stage + a two-stop blob/canvas fill. The blob's
-// fill is reused verbatim for the reveal canvas, so the colour carries through.
 const THEMES: Record<string, { stage: string; c1: string; c2: string; glow: string; text: string }> = {
   Plasma: { stage: '#080711', c1: '#7C3AED', c2: '#D946EF', glow: '139,92,246', text: '#F6F3FF' },
   Molten: { stage: '#0C0807', c1: '#FB923C', c2: '#F43F5E', glow: '251,146,60', text: '#FFF4EC' },
@@ -35,9 +31,11 @@ const THEMES: Record<string, { stage: string; c1: string; c2: string; glow: stri
 
 const DEFAULT_WORDS = ['Initialising', 'Gathering pixels', 'Mixing colours', 'Almost there', 'Ready']
 
-// Timing for the corner-fuse choreography. Kept here so the JS timers and the CSS
-// keyframe durations stay in lockstep.
-const FUSE_MS = 1050
+/** Satellites absorb into the main disc before it grows. */
+const MERGE_MS = 320
+/** Main disc scale-up to cover the viewport. */
+const GROW_MS = 920
+const EXPAND_MS = MERGE_MS + GROW_MS
 
 const CSS = `
 @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@400;500;600&display=swap');
@@ -53,36 +51,43 @@ const CSS = `
   display: grid;
   place-items: center;
   --gbl-fill: radial-gradient(circle at 38% 30%, var(--gbl-c1), var(--gbl-c2));
+  --gbl-blob-size: 168px;
 }
 
 .gbl-defs { position: absolute; width: 0; height: 0; pointer-events: none; }
 
-/* Ambient bloom behind the blob — sits outside the goo filter so it stays soft. */
 .gbl-ambient {
   position: absolute;
   inset: 0;
   pointer-events: none;
   background: radial-gradient(42% 42% at 50% 50%, rgba(var(--gbl-glow), 0.20), transparent 70%);
+  transition: opacity 0.4s ease;
 }
+.gbl-stage--expanding .gbl-ambient { opacity: 0; }
 
-/* ---- Loading blob: a small gooey field of orbiting circles ---- */
-.gbl-core-field {
+/* Shared-element layer: the main disc lives here for the whole load → expand. */
+.gbl-blob-layer {
   position: absolute;
   top: 50%;
   left: 50%;
+  z-index: 1;
   width: 420px;
   height: 420px;
   display: grid;
   place-items: center;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) scale(var(--gbl-blob-scale, 1));
   will-change: transform;
+  pointer-events: none;
 }
+
 .gbl-core {
   position: relative;
   width: 0;
   height: 0;
   animation: gbl-breathe 3.6s ease-in-out infinite;
 }
+.gbl-stage--expanding .gbl-core { animation: none; }
+
 .gbl-blob {
   position: absolute;
   left: 50%;
@@ -90,8 +95,21 @@ const CSS = `
   border-radius: 50%;
   background: var(--gbl-fill);
 }
-.gbl-blob--main { width: 168px; height: 168px; margin: -84px 0 0 -84px; }
-.gbl-blob--sat { width: 96px; height: 96px; margin: -48px 0 0 -48px; }
+/* THE shared element — same node from loading through full-screen cover. */
+.gbl-blob--main {
+  width: var(--gbl-blob-size);
+  height: var(--gbl-blob-size);
+  margin: calc(var(--gbl-blob-size) / -2) 0 0 calc(var(--gbl-blob-size) / -2);
+  z-index: 1;
+  transform: scale(1);
+  transform-origin: center center;
+}
+.gbl-blob--sat {
+  width: 96px;
+  height: 96px;
+  margin: -48px 0 0 -48px;
+  z-index: 0;
+}
 .gbl-blob--a { animation: gbl-orbit-a 3.2s linear infinite; }
 .gbl-blob--b { animation: gbl-orbit-b 4.1s linear infinite; }
 
@@ -105,7 +123,26 @@ const CSS = `
   to   { transform: rotate(-220deg) translateX(56px) rotate(220deg); }
 }
 
-/* ---- Readout (number / percentage / words) — layered above the blob ---- */
+/* 1) Pull satellites into the main disc (still gooey). */
+.gbl-stage--expanding .gbl-blob--a,
+.gbl-stage--expanding .gbl-blob--b {
+  animation: gbl-sat-absorb 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+}
+@keyframes gbl-sat-absorb {
+  to { transform: rotate(0deg) translateX(0) scale(0.55); opacity: 0; }
+}
+
+/* 2) Same main disc grows to cover the stage (goo already off). */
+.gbl-blob--main.gbl-blob--growing {
+  z-index: 3;
+  animation: gbl-main-grow 0.92s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+@keyframes gbl-main-grow {
+  from { transform: scale(1); }
+  to   { transform: scale(28); }
+}
+
+/* Readout */
 .gbl-readout {
   position: relative;
   z-index: 2;
@@ -139,7 +176,6 @@ const CSS = `
   opacity: 0.72;
 }
 
-/* Words mode — each word morphs in/out through blur. */
 .gbl-word-stack {
   position: relative;
   display: grid;
@@ -174,39 +210,10 @@ const CSS = `
   transition: width 0.16s linear;
 }
 
-/* ---- Corner fuse: four shards bloom from the diagonals and merge ---- */
-.gbl-fuse-field {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  pointer-events: none;
-}
-.gbl-shard {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 40vmax;
-  height: 40vmax;
-  margin: -20vmax 0 0 -20vmax; /* box centred on the viewport, over the blob */
-  border-radius: 50%;
-  background: var(--gbl-fill);
-  transform: translate(0, 0) scale(0.4); /* starts as the blob, at centre */
-  animation-duration: 1s;
-  animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1);
-  animation-fill-mode: forwards;
-}
-/* Each shard bursts OUT from the centre toward its diagonal corner, growing as it
-   goes — so the blob appears to expand into the four corners and fill the frame. */
-.gbl-shard--tl { animation-name: gbl-burst-tl; }
-.gbl-shard--tr { animation-name: gbl-burst-tr; }
-.gbl-shard--bl { animation-name: gbl-burst-bl; }
-.gbl-shard--br { animation-name: gbl-burst-br; }
-@keyframes gbl-burst-tl { from { transform: translate(0, 0) scale(0.4); } to { transform: translate(-50vw, -50vh) scale(5); } }
-@keyframes gbl-burst-tr { from { transform: translate(0, 0) scale(0.4); } to { transform: translate(50vw, -50vh) scale(5); } }
-@keyframes gbl-burst-bl { from { transform: translate(0, 0) scale(0.4); } to { transform: translate(-50vw, 50vh) scale(5); } }
-@keyframes gbl-burst-br { from { transform: translate(0, 0) scale(0.4); } to { transform: translate(50vw, 50vh) scale(5); } }
+.gbl-stage--expanding .gbl-readout { animation: gbl-leave 0.4s forwards; }
+@keyframes gbl-leave { to { opacity: 0; filter: blur(16px); transform: scale(1.06); } }
 
-/* ---- Reveal canvas: same fill as the blob, fades in to a crisp full bleed ---- */
+/* Canvas only after cover — same fill as the disc, so swap is invisible. */
 .gbl-canvas {
   position: absolute;
   inset: 0;
@@ -215,18 +222,15 @@ const CSS = `
   display: grid;
   place-items: center;
   padding: 2rem;
+  cursor: pointer;
 }
-.gbl-canvas--fusing { animation: gbl-canvas-in 1s linear forwards; }
-@keyframes gbl-canvas-in { 0%, 55% { opacity: 0; } 100% { opacity: 1; } }
-/* Revealed canvas is the replay affordance: it holds until clicked. */
-.gbl-canvas--done { cursor: pointer; }
-.gbl-canvas--done:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.85); outline-offset: -4px; }
+.gbl-canvas:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.85); outline-offset: -4px; }
 
 .gbl-content {
   text-align: center;
   color: #fff;
   max-width: 30rem;
-  animation: gbl-content-in 0.8s 0.12s both cubic-bezier(0.2, 0.7, 0.2, 1);
+  animation: gbl-content-in 0.8s 0.08s both cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 @keyframes gbl-content-in { from { opacity: 0; transform: translateY(14px); filter: blur(8px); } to { opacity: 1; transform: none; filter: blur(0); } }
 .gbl-eyebrow {
@@ -263,25 +267,18 @@ const CSS = `
   background: rgba(255, 255, 255, 0.1);
 }
 
-/* ---- Fuse-out of the loading layer ---- */
-.gbl-stage--fusing .gbl-readout { animation: gbl-leave 0.5s forwards; }
-/* The blob just fades where it sits — the burst shards grow out of the same spot. */
-.gbl-stage--fusing .gbl-core-field { animation: gbl-absorb 0.3s forwards; }
-@keyframes gbl-leave { to { opacity: 0; filter: blur(16px); transform: scale(1.1); } }
-@keyframes gbl-absorb { to { opacity: 0; } }
-
 @media (prefers-reduced-motion: reduce) {
   .gbl-core, .gbl-blob--a, .gbl-blob--b { animation: none; }
-  .gbl-shard { animation: none; transform: scale(5); }
+  .gbl-stage--expanding .gbl-blob--a,
+  .gbl-stage--expanding .gbl-blob--b { animation: none; opacity: 0; }
+  .gbl-blob--main.gbl-blob--growing { animation: none; transform: scale(28); }
   .gbl-word--in, .gbl-word--out { animation-duration: 0.001s; }
-  .gbl-canvas--fusing { animation: gbl-canvas-in 0.4s linear forwards; }
   .gbl-content { animation-duration: 0.001s; }
-  .gbl-stage--fusing .gbl-readout { animation-duration: 0.25s; }
-  .gbl-stage--fusing .gbl-core-field { animation: none; opacity: 0; }
+  .gbl-stage--expanding .gbl-readout { animation-duration: 0.15s; }
 }
 `
 
-type Phase = 'loading' | 'fusing' | 'revealed'
+type Phase = 'loading' | 'expanding' | 'revealed'
 type Mode = 'Percentage' | 'Number' | 'Words'
 
 function GooeyBlobLoader({
@@ -313,15 +310,11 @@ function GooeyBlobLoader({
   const gooId = 'gbl-goo-' + useId().replace(/:/g, '')
 
   const [phase, setPhase] = useState<Phase>('loading')
+  const [growing, setGrowing] = useState(false)
   const [autoProgress, setAutoProgress] = useState(0)
   const isControlled = typeof controlledProgress === 'number'
   const progress = isControlled ? Math.max(0, Math.min(100, controlledProgress!)) : autoProgress
 
-  // Self-driving progress when uncontrolled. Real loaders don't glide — they lurch:
-  // bursts of progress, the odd brief stall, then a crawl near the end. So a smooth
-  // time-based baseline (guarantees we finish in ~`duration`) is *chased* by the shown
-  // value in irregular partial catch-ups, with occasional holds. While held, the
-  // baseline keeps climbing, so the next release lands as a satisfying jump.
   useEffect(() => {
     if (isControlled || phase !== 'loading') return
     let raf = 0
@@ -331,10 +324,10 @@ function GooeyBlobLoader({
     const tick = (now: number) => {
       if (start === null) start = now
       const t = Math.min(1, (now - start) / (duration * 1000))
-      const baseline = (1 - Math.pow(1 - t, 1.8)) * 100 // eases off toward the end
+      const baseline = (1 - Math.pow(1 - t, 1.8)) * 100
       if (now >= holdUntil) {
-        shown += (baseline - shown) * (0.12 + Math.random() * 0.55) // chunky catch-up
-        if (t < 0.9 && Math.random() < 0.03) holdUntil = now + 90 + Math.random() * 320 // brief stall
+        shown += (baseline - shown) * (0.12 + Math.random() * 0.55)
+        if (t < 0.9 && Math.random() < 0.03) holdUntil = now + 90 + Math.random() * 320
       }
       if (t >= 1) shown = 100
       setAutoProgress(shown)
@@ -344,30 +337,32 @@ function GooeyBlobLoader({
     return () => cancelAnimationFrame(raf)
   }, [phase, duration, isControlled])
 
-  // Threshold reached → start the corner fuse.
   useEffect(() => {
-    if (phase === 'loading' && progress >= threshold) setPhase('fusing')
+    if (phase === 'loading' && progress >= threshold) setPhase('expanding')
   }, [phase, progress, threshold])
 
-  // Fuse finished → reveal.
+  // Expand choreography: absorb sats (goo on) → drop goo → grow same main disc → reveal.
   useEffect(() => {
-    if (phase !== 'fusing') return
-    const id = setTimeout(() => {
+    if (phase !== 'expanding') return
+    setGrowing(false)
+    const growId = setTimeout(() => setGrowing(true), MERGE_MS)
+    const doneId = setTimeout(() => {
       setPhase('revealed')
       onReveal?.()
-    }, FUSE_MS)
-    return () => clearTimeout(id)
+    }, EXPAND_MS)
+    return () => {
+      clearTimeout(growId)
+      clearTimeout(doneId)
+    }
   }, [phase, onReveal])
 
-  // The reveal is terminal — it holds on the expanded canvas until the user
-  // explicitly replays by clicking (or keying) the canvas. No auto-loop.
   const reset = () => {
     setAutoProgress(0)
+    setGrowing(false)
     setPhase('loading')
     onReplay?.()
   }
 
-  // Words mode: derive the active word and cross-fade through blur on change.
   const wordIndex = Math.min(words.length - 1, Math.floor((progress / 100) * words.length))
   const activeWord = words[wordIndex] ?? words[0]
   const [wordState, setWordState] = useState({ current: words[0], previous: null as string | null, key: 0 })
@@ -378,6 +373,9 @@ function GooeyBlobLoader({
 
   const pct = Math.round(progress)
   const count = Math.round((progress / 100) * target)
+  const blobScale = 0.82 + 0.18 * (progress / 100)
+  // Goo only while loading / absorbing — drop it before grow so the disc isn't clipped.
+  const useGoo = phase === 'loading' || (phase === 'expanding' && !growing)
 
   const stageVars: Record<string, string> = {
     '--gbl-stage': palette.stage,
@@ -387,27 +385,16 @@ function GooeyBlobLoader({
     '--gbl-text': palette.text,
   }
 
-  const blobScale = 0.82 + 0.18 * (progress / 100)
-
   return (
     <div
-      className={`gbl-stage${phase === 'fusing' ? ' gbl-stage--fusing' : ''}`}
+      className={`gbl-stage${phase === 'expanding' ? ' gbl-stage--expanding' : ''}`}
       style={stageVars as CSSProperties}
     >
       <style>{CSS}</style>
 
-      {/* Goo filter: blur, then sharpen alpha so overlapping blobs fuse with a meniscus.
-          Two variants share one matrix: a generous region for the small loading blob,
-          and a tight near-viewport region for the full-screen fuse (the stage clips to
-          the viewport anyway, so the small region looks identical but rasterises a
-          fraction of the pixels — keeps the corner fuse smooth on lower-end devices). */}
       <svg className="gbl-defs" aria-hidden="true">
         <defs>
           <filter id={gooId} x="-60%" y="-60%" width="220%" height="220%">
-            <feGaussianBlur in="SourceGraphic" stdDeviation={gooStrength} result="blur" />
-            <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -8" />
-          </filter>
-          <filter id={`${gooId}-fuse`} x="-6%" y="-6%" width="112%" height="112%">
             <feGaussianBlur in="SourceGraphic" stdDeviation={gooStrength} result="blur" />
             <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -8" />
           </filter>
@@ -419,12 +406,17 @@ function GooeyBlobLoader({
       {phase !== 'revealed' && (
         <>
           <div
-            className="gbl-core-field"
-            style={{ filter: `url(#${gooId})`, transform: `translate(-50%, -50%) scale(${blobScale})` }}
+            className="gbl-blob-layer"
+            style={
+              {
+                filter: useGoo ? `url(#${gooId})` : undefined,
+                '--gbl-blob-scale': blobScale,
+              } as CSSProperties
+            }
             aria-hidden="true"
           >
             <div className="gbl-core">
-              <span className="gbl-blob gbl-blob--main" />
+              <span className={`gbl-blob gbl-blob--main${growing ? ' gbl-blob--growing' : ''}`} />
               <span className="gbl-blob gbl-blob--sat gbl-blob--a" />
               <span className="gbl-blob gbl-blob--sat gbl-blob--b" />
             </div>
@@ -478,41 +470,27 @@ function GooeyBlobLoader({
         </>
       )}
 
-      {phase === 'fusing' && (
-        <div className="gbl-fuse-field" style={{ filter: `url(#${gooId}-fuse)` }} aria-hidden="true">
-          <span className="gbl-shard gbl-shard--tl" />
-          <span className="gbl-shard gbl-shard--tr" />
-          <span className="gbl-shard gbl-shard--bl" />
-          <span className="gbl-shard gbl-shard--br" />
-        </div>
-      )}
-
-      {phase !== 'loading' && (
+      {phase === 'revealed' && (
         <div
-          className={`gbl-canvas${phase === 'fusing' ? ' gbl-canvas--fusing' : ' gbl-canvas--done'}`}
-          onClick={phase === 'revealed' ? reset : undefined}
-          onKeyDown={
-            phase === 'revealed'
-              ? (e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault()
-                    reset()
-                  }
-                }
-              : undefined
-          }
-          role={phase === 'revealed' ? 'button' : undefined}
-          tabIndex={phase === 'revealed' ? 0 : undefined}
-          aria-label={phase === 'revealed' ? 'Replay loader' : undefined}
+          className="gbl-canvas"
+          onClick={reset}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              reset()
+            }
+          }}
+          role="button"
+          tabIndex={0}
+          aria-label="Replay loader"
         >
-          {phase === 'revealed' && (children ?? <DefaultRevealedContent />)}
+          {children ?? <DefaultRevealedContent />}
         </div>
       )}
     </div>
   )
 }
 
-// Stand-in for whatever "next screen" the loader hands off to.
 function DefaultRevealedContent() {
   return (
     <div className="gbl-content">

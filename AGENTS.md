@@ -81,3 +81,20 @@ the repo as real components + `/showcase/<slug>` routes via a GitHub PR.
 - **Persistence:** creations are JSON under `data/creations/` (gitignored). Never commit
   `data/` or `.env`.
 - **Adding or generating components? Read [docs/components.md](docs/components.md).**
+  Preferred path for agents: write `src/components/generated/<Name>.tsx` +
+  `src/routes/showcase.<Name>.tsx` + `seeds/creations/<kebab>.json`, then
+  `pnpm run generate-routes`. Playground bootstraps artboards from seeds on load.
+  In-app OpenAI generate is secondary.
+- **Preview:** host compiles TSX with `esbuild-wasm` (classic JSX); iframe only runs
+  finished JS + React UMD + Tailwind browser CDN — no Babel-in-iframe.
+
+## Learned User Preferences
+
+- Prefer agent→playground authoring (generated components + showcase routes + seeds) over investing in the in-app OpenAI generate path
+- When debugging previews, ignore MetaMask and other browser-extension console noise; it is unrelated to the playground
+
+## Learned Workspace Facts
+
+- Sandbox previews in `PreviewFrame` compile with Babel-in-iframe using TypeScript + classic React JSX presets; automatic JSX runtime (illegal `import`s) or unstripped TS types break renders
+- Home-grid artboards for promoted designs require `seeds/creations/*.json`; `src/components/generated/` alone does not populate the canvas
+- Promote resolves PascalCase module names (e.g. `RainbowBorderButton`) for generated components and `showcase.<Name>` routes

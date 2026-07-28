@@ -1,5 +1,5 @@
 import React from 'react'
-import { toSandbox } from '../lib/parse'
+import { compileSandbox } from '../lib/compileSandbox'
 import type { Control, ConfigValues } from '../lib/controls'
 
 type Props = {
@@ -8,28 +8,65 @@ type Props = {
   config?: ConfigValues
   /** Reports the design's declared controls + defaults once it has evaluated. */
   onControls?: (controls: Control[], defaults: ConfigValues) => void
+  /** Reports sandbox runtime errors (for repair loops). */
+  onError?: (message: string) => void
   /** Interactive (editor) vs. static thumbnail (home grid). */
   interactive?: boolean
+  /** When false, sandbox pauses rAF/CSS animations via postMessage. */
+  live?: boolean
   /** Logical viewport the design renders into before being scaled to fit. */
   viewport?: { width: number; height: number }
   className?: string
 }
 
-function buildDoc(code: string, initialConfig: ConfigValues): string {
-  const safe = toSandbox(code)
+/** Prevent breaking out of the script tag when embedding compiled JS in HTML. */
+function escapeForScript(js: string): string {
+  return js.replace(/<\/(script)/gi, '<\\/$1')
+}
+
+/**
+ * Build the iframe document around *already-compiled* JS (classic React.createElement).
+ * No Babel in the iframe — host compiles via esbuild-wasm.
+ */
+function buildDoc(compiledJs: string, initialConfig: ConfigValues): string {
+  const safe = escapeForScript(compiledJs)
   return `<!doctype html>
 <html>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
-<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin></script>
 <script src="https://unpkg.com/@tailwindcss/browser@4"></script>
-<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
 <style>html,body{height:100%;margin:0;background:#fff} #root{min-height:100%}
-#err{display:none;position:fixed;inset:0;padding:20px;font:13px/1.5 ui-monospace,monospace;color:#b91c1c;background:#fff;white-space:pre-wrap;overflow:auto}</style>
+#err{display:none;position:fixed;inset:0;padding:20px;font:13px/1.5 ui-monospace,monospace;color:#b91c1c;background:#fff;white-space:pre-wrap;overflow:auto}
+html[data-paused="1"] *,html[data-paused="1"] *::before,html[data-paused="1"] *::after{animation-play-state:paused!important;transition:none!important}</style>
 <script>
 window.__INITIAL_CONFIG = ${JSON.stringify(initialConfig ?? {})};
+window.__PAUSED = false;
+window.__rafIds = [];
+(function(){
+  var _raf = window.requestAnimationFrame.bind(window);
+  var _caf = window.cancelAnimationFrame.bind(window);
+  window.requestAnimationFrame = function(cb){
+    if (window.__PAUSED) return 0;
+    var id = _raf(function(t){ if (!window.__PAUSED) cb(t); });
+    window.__rafIds.push(id);
+    return id;
+  };
+  window.cancelAnimationFrame = function(id){
+    window.__rafIds = window.__rafIds.filter(function(x){ return x !== id; });
+    return _caf(id);
+  };
+})();
+function setPaused(p){
+  window.__PAUSED = !!p;
+  document.documentElement.setAttribute('data-paused', p ? '1' : '0');
+  if (p) {
+    window.__rafIds.slice().forEach(function(id){ try { cancelAnimationFrame(id); } catch(_){} });
+    window.__rafIds = [];
+  }
+}
 function showError(e){var el=document.getElementById('err');if(el){el.style.display='block';el.textContent='⚠ '+String((e&&e.stack)||(e&&e.message)||e)}try{parent.postMessage({source:'preview',type:'error',message:String((e&&e.message)||e)},'*')}catch(_){}}
 window.addEventListener('error',function(ev){showError(ev.error||ev.message)});
 window.addEventListener('unhandledrejection',function(ev){showError(ev.reason)});
@@ -38,7 +75,7 @@ window.addEventListener('unhandledrejection',function(ev){showError(ev.reason)})
 <body>
 <div id="root"></div>
 <div id="err"></div>
-<script type="text/babel" data-presets="react">
+<script>
 try {
 ${safe}
   var __controls = (typeof controls !== 'undefined' && Array.isArray(controls)) ? controls : [];
@@ -54,10 +91,13 @@ ${safe}
   } catch (e) {}
   window.addEventListener('message', function (ev) {
     var d = ev.data || {};
-    if (d.source === 'host' && d.type === 'config') {
+    if (d.source !== 'host') return;
+    if (d.type === 'config') {
       __cfg = Object.assign({}, __defaults, d.config || {});
       __render();
     }
+    if (d.type === 'pause') setPaused(true);
+    if (d.type === 'resume') setPaused(false);
   });
 } catch (e) { showError(e); }
 </script>
@@ -65,23 +105,50 @@ ${safe}
 </html>`
 }
 
-export function PreviewFrame({ code, config, onControls, interactive = true, viewport, className }: Props) {
+export function PreviewFrame({
+  code,
+  config,
+  onControls,
+  onError,
+  interactive = true,
+  live = true,
+  viewport,
+  className,
+}: Props) {
   const wrapRef = React.useRef<HTMLDivElement>(null)
   const iframeRef = React.useRef<HTMLIFrameElement>(null)
   const [scale, setScale] = React.useState(1)
   const [error, setError] = React.useState<string | null>(null)
   const [ready, setReady] = React.useState(false)
+  const [doc, setDoc] = React.useState<string>('')
 
   const configRef = React.useRef<ConfigValues>(config ?? {})
   configRef.current = config ?? {}
+  const compileGen = React.useRef(0)
 
-  // The doc only rebuilds when code changes — config changes go over postMessage
-  // so dragging a slider never reloads the iframe.
-  const doc = React.useMemo(() => buildDoc(code, configRef.current), [code])
-
+  // Host-side compile whenever source changes; iframe only gets finished JS.
   React.useEffect(() => {
+    const gen = ++compileGen.current
     setReady(false)
-  }, [doc])
+    setError(null)
+    let cancelled = false
+
+    void (async () => {
+      const result = await compileSandbox(code)
+      if (cancelled || gen !== compileGen.current) return
+      if (!result.ok) {
+        setError(result.error)
+        onError?.(result.error)
+        setDoc('')
+        return
+      }
+      setDoc(buildDoc(result.js, configRef.current))
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [code, onError])
 
   React.useEffect(() => {
     if (!viewport || !wrapRef.current) return
@@ -94,22 +161,22 @@ export function PreviewFrame({ code, config, onControls, interactive = true, vie
   }, [viewport])
 
   React.useEffect(() => {
-    setError(null)
     const onMsg = (e: MessageEvent) => {
-      // Ignore messages from other PreviewFrames (the grid mounts many).
       if (e.source !== iframeRef.current?.contentWindow) return
       const d = e.data
       if (d?.source !== 'preview') return
-      if (d.type === 'error') setError(d.message)
+      if (d.type === 'error') {
+        setError(d.message)
+        onError?.(d.message)
+      }
       if (d.type === 'ok') setError(null)
       if (d.type === 'ready') setReady(true)
       if (d.type === 'controls') onControls?.(d.controls ?? [], d.defaults ?? {})
     }
     window.addEventListener('message', onMsg)
     return () => window.removeEventListener('message', onMsg)
-  }, [doc, onControls])
+  }, [doc, onControls, onError])
 
-  // Push live config into the sandbox once it is ready and whenever it changes.
   React.useEffect(() => {
     if (!ready) return
     iframeRef.current?.contentWindow?.postMessage(
@@ -117,6 +184,14 @@ export function PreviewFrame({ code, config, onControls, interactive = true, vie
       '*',
     )
   }, [config, ready])
+
+  React.useEffect(() => {
+    if (!ready) return
+    iframeRef.current?.contentWindow?.postMessage(
+      { source: 'host', type: live ? 'resume' : 'pause' },
+      '*',
+    )
+  }, [live, ready])
 
   const iframeStyle: React.CSSProperties = viewport
     ? {
@@ -131,7 +206,11 @@ export function PreviewFrame({ code, config, onControls, interactive = true, vie
 
   return (
     <div ref={wrapRef} className={className} style={{ position: 'relative', overflow: 'hidden', width: '100%', height: '100%' }}>
-      <iframe ref={iframeRef} title="preview" srcDoc={doc} sandbox="allow-scripts" style={iframeStyle} />
+      {doc ? (
+        <iframe ref={iframeRef} title="preview" srcDoc={doc} sandbox="allow-scripts" style={iframeStyle} />
+      ) : (
+        <div className="shimmer size-full" />
+      )}
       {error && interactive && (
         <div className="absolute bottom-3 left-3 right-3 rounded-lg border border-red-200 bg-red-50/95 px-3 py-2 font-mono text-xs text-red-700 shadow-sm">
           {error}

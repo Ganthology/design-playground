@@ -21,13 +21,16 @@ export type Creation = {
   status: CreationStatus
   prUrl?: string
   branch?: string
-  /** e.g. src/components/generated/<slug>.tsx */
+  /** e.g. src/components/generated/<Name>.tsx */
   filePath?: string
-  /** e.g. /showcase/<slug> */
+  /** e.g. /showcase/<Name> */
   routePath?: string
   createdAt: string
   updatedAt: string
 }
+
+/** Home-grid payload — full creation minus chat history. */
+export type CreationSummary = Omit<Creation, 'messages'>
 
 /** The component the model must produce to render in the sandbox. */
 export const STARTER_CODE = `function App() {

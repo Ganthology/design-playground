@@ -1,6 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router'
-import Design from '../components/generated/GooeyBlobLoader'
+import { lazy, Suspense } from 'react'
+
+const Design = lazy(() => import('../components/generated/GooeyBlobLoader'))
 
 export const Route = createFileRoute('/showcase/GooeyBlobLoader')({
-  component: Design,
+  component: () => (
+    <Suspense fallback={null}>
+      <Design />
+    </Suspense>
+  ),
 })

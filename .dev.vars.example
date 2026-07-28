@@ -1,3 +1,9 @@
-# Copy to .dev.vars for local promote against GitHub.
-# Production: wrangler secret put GITHUB_TOKEN
+# Neon pooled connection string (required for local + prod).
+DATABASE_URL=
+
+# Local-only promote. Keep PROMOTE_ENABLED=false in wrangler.jsonc (prod).
+PROMOTE_ENABLED=true
+
+# Required for local promote only (contents:write + pull_requests:write).
+# Do NOT set this as a Worker secret for the public app.
 GITHUB_TOKEN=

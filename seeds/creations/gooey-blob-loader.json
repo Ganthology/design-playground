@@ -1,0 +1,20 @@
+{
+  "id": "GooeyBlob",
+  "title": "Gooey Blob Loader",
+  "cell": 2,
+  "module": "GooeyBlobLoader",
+  "config": {
+    "mode": "Percentage",
+    "theme": "Plasma",
+    "target": 2048,
+    "duration": 3.4,
+    "gooStrength": 11
+  },
+  "messages": [],
+  "status": "merged",
+  "prUrl": "https://github.com/Ganthology/design-playground/pull/6",
+  "routePath": "/showcase/GooeyBlobLoader",
+  "filePath": "src/components/generated/GooeyBlobLoader.tsx",
+  "createdAt": "2026-06-20T10:00:00Z",
+  "updatedAt": "2026-06-20T18:00:00Z"
+}

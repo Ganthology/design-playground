@@ -9,14 +9,9 @@
   "compatibility_flags": [
     "nodejs_compat"
   ],
-  "r2_buckets": [
-    {
-      "binding": "CREATIONS",
-      "bucket_name": "design-playground-creations"
-    }
-  ],
   "vars": {
     "GITHUB_OWNER": "Ganthology",
-    "GITHUB_REPO": "design-playground"
+    "GITHUB_REPO": "design-playground",
+    "PROMOTE_ENABLED": "false"
   }
 }
