@@ -11,8 +11,10 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ShowcaseRainbowBorderButtonRouteImport } from './routes/showcase.RainbowBorderButton'
+import { Route as ShowcaseMetallicSurfaceKitRouteImport } from './routes/showcase.MetallicSurfaceKit'
 import { Route as ShowcaseGooeyBlobLoaderRouteImport } from './routes/showcase.GooeyBlobLoader'
 import { Route as ShowcaseGlossyCTAKitRouteImport } from './routes/showcase.GlossyCTAKit'
+import { Route as ShowcaseGapCalloutBannerRouteImport } from './routes/showcase.GapCalloutBanner'
 import { Route as CIdRouteImport } from './routes/c.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -26,6 +28,12 @@ const ShowcaseRainbowBorderButtonRoute =
     path: '/showcase/RainbowBorderButton',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ShowcaseMetallicSurfaceKitRoute =
+  ShowcaseMetallicSurfaceKitRouteImport.update({
+    id: '/showcase/MetallicSurfaceKit',
+    path: '/showcase/MetallicSurfaceKit',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ShowcaseGooeyBlobLoaderRoute = ShowcaseGooeyBlobLoaderRouteImport.update({
   id: '/showcase/GooeyBlobLoader',
   path: '/showcase/GooeyBlobLoader',
@@ -36,6 +44,12 @@ const ShowcaseGlossyCTAKitRoute = ShowcaseGlossyCTAKitRouteImport.update({
   path: '/showcase/GlossyCTAKit',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ShowcaseGapCalloutBannerRoute =
+  ShowcaseGapCalloutBannerRouteImport.update({
+    id: '/showcase/GapCalloutBanner',
+    path: '/showcase/GapCalloutBanner',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const CIdRoute = CIdRouteImport.update({
   id: '/c/$id',
   path: '/c/$id',
@@ -45,23 +59,29 @@ const CIdRoute = CIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/c/$id': typeof CIdRoute
+  '/showcase/GapCalloutBanner': typeof ShowcaseGapCalloutBannerRoute
   '/showcase/GlossyCTAKit': typeof ShowcaseGlossyCTAKitRoute
   '/showcase/GooeyBlobLoader': typeof ShowcaseGooeyBlobLoaderRoute
+  '/showcase/MetallicSurfaceKit': typeof ShowcaseMetallicSurfaceKitRoute
   '/showcase/RainbowBorderButton': typeof ShowcaseRainbowBorderButtonRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/c/$id': typeof CIdRoute
+  '/showcase/GapCalloutBanner': typeof ShowcaseGapCalloutBannerRoute
   '/showcase/GlossyCTAKit': typeof ShowcaseGlossyCTAKitRoute
   '/showcase/GooeyBlobLoader': typeof ShowcaseGooeyBlobLoaderRoute
+  '/showcase/MetallicSurfaceKit': typeof ShowcaseMetallicSurfaceKitRoute
   '/showcase/RainbowBorderButton': typeof ShowcaseRainbowBorderButtonRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/c/$id': typeof CIdRoute
+  '/showcase/GapCalloutBanner': typeof ShowcaseGapCalloutBannerRoute
   '/showcase/GlossyCTAKit': typeof ShowcaseGlossyCTAKitRoute
   '/showcase/GooeyBlobLoader': typeof ShowcaseGooeyBlobLoaderRoute
+  '/showcase/MetallicSurfaceKit': typeof ShowcaseMetallicSurfaceKitRoute
   '/showcase/RainbowBorderButton': typeof ShowcaseRainbowBorderButtonRoute
 }
 export interface FileRouteTypes {
@@ -69,30 +89,38 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/c/$id'
+    | '/showcase/GapCalloutBanner'
     | '/showcase/GlossyCTAKit'
     | '/showcase/GooeyBlobLoader'
+    | '/showcase/MetallicSurfaceKit'
     | '/showcase/RainbowBorderButton'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/c/$id'
+    | '/showcase/GapCalloutBanner'
     | '/showcase/GlossyCTAKit'
     | '/showcase/GooeyBlobLoader'
+    | '/showcase/MetallicSurfaceKit'
     | '/showcase/RainbowBorderButton'
   id:
     | '__root__'
     | '/'
     | '/c/$id'
+    | '/showcase/GapCalloutBanner'
     | '/showcase/GlossyCTAKit'
     | '/showcase/GooeyBlobLoader'
+    | '/showcase/MetallicSurfaceKit'
     | '/showcase/RainbowBorderButton'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CIdRoute: typeof CIdRoute
+  ShowcaseGapCalloutBannerRoute: typeof ShowcaseGapCalloutBannerRoute
   ShowcaseGlossyCTAKitRoute: typeof ShowcaseGlossyCTAKitRoute
   ShowcaseGooeyBlobLoaderRoute: typeof ShowcaseGooeyBlobLoaderRoute
+  ShowcaseMetallicSurfaceKitRoute: typeof ShowcaseMetallicSurfaceKitRoute
   ShowcaseRainbowBorderButtonRoute: typeof ShowcaseRainbowBorderButtonRoute
 }
 
@@ -112,6 +140,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShowcaseRainbowBorderButtonRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/showcase/MetallicSurfaceKit': {
+      id: '/showcase/MetallicSurfaceKit'
+      path: '/showcase/MetallicSurfaceKit'
+      fullPath: '/showcase/MetallicSurfaceKit'
+      preLoaderRoute: typeof ShowcaseMetallicSurfaceKitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/showcase/GooeyBlobLoader': {
       id: '/showcase/GooeyBlobLoader'
       path: '/showcase/GooeyBlobLoader'
@@ -124,6 +159,13 @@ declare module '@tanstack/react-router' {
       path: '/showcase/GlossyCTAKit'
       fullPath: '/showcase/GlossyCTAKit'
       preLoaderRoute: typeof ShowcaseGlossyCTAKitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/showcase/GapCalloutBanner': {
+      id: '/showcase/GapCalloutBanner'
+      path: '/showcase/GapCalloutBanner'
+      fullPath: '/showcase/GapCalloutBanner'
+      preLoaderRoute: typeof ShowcaseGapCalloutBannerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/c/$id': {
@@ -139,8 +181,10 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CIdRoute: CIdRoute,
+  ShowcaseGapCalloutBannerRoute: ShowcaseGapCalloutBannerRoute,
   ShowcaseGlossyCTAKitRoute: ShowcaseGlossyCTAKitRoute,
   ShowcaseGooeyBlobLoaderRoute: ShowcaseGooeyBlobLoaderRoute,
+  ShowcaseMetallicSurfaceKitRoute: ShowcaseMetallicSurfaceKitRoute,
   ShowcaseRainbowBorderButtonRoute: ShowcaseRainbowBorderButtonRoute,
 }
 export const routeTree = rootRouteImport

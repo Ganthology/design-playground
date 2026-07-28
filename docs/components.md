@@ -54,12 +54,58 @@ values persist on `creation.config`.
 
 Hit **Create PR** in the editor (`src/server/promote.ts`). It:
 
-1. Runs `toModule()` (`src/lib/transform.ts`) → writes `src/components/generated/<slug>.tsx`
-   as a real module (adds `import React`, bakes the resolved `config` into a default export).
-2. Writes `src/routes/showcase.<slug>.tsx` → a real `/showcase/<slug>` page.
-3. Branches `playground/<slug>`, commits, pushes, opens a PR with `gh`, returns to base.
+1. Resolves a **PascalCase** module name from the title (e.g. `RainbowBorderButton`). On
+   collision, appends a short id suffix.
+2. Runs `toModule()` (`src/lib/transform.ts`) → writes
+   `src/components/generated/<Name>.tsx` (adds `import React`, bakes config into a default
+   export).
+3. Writes `src/routes/showcase.<Name>.tsx` with a **lazy** import of the design.
+4. Writes/updates `seeds/creations/<kebab>.json` with a `module` field so fresh clones
+   bootstrap the artboard.
+5. Runs `pnpm run generate-routes`, branches `playground/<Name>`, commits, pushes, opens a
+   PR with `gh`, returns to base.
 
-After merge: import the component anywhere, or visit `/showcase/<slug>`.
+Guards: only `draft` creations; empty/`STARTER_CODE` artboards are blocked; re-promote of
+`pr-open`/`merged` is idempotent when metadata already exists.
+
+After merge: import the component anywhere, or visit `/showcase/<Name>`. Home may flip
+`pr-open` → `merged` via a best-effort `gh pr view` sync.
+
+---
+
+## Agent → playground (preferred authoring path)
+
+Cursor/agents should write production components directly, then land them on the drafting
+table via seeds (or the home **Import from repo** control).
+
+1. Write `src/components/generated/<Name>.tsx` following the promoted shape:
+   - Sandbox body (`controls` + `function App({ config })`)
+   - Optional `const __config = { … }` + `export default function PromotedDesign()`
+2. Write `src/routes/showcase.<Name>.tsx` (lazy import preferred; see promote template).
+3. Write `seeds/creations/<kebab-name>.json`:
+
+```json
+{
+  "id": "ShortId8",
+  "title": "Human Title",
+  "cell": 0,
+  "module": "Name",
+  "config": {},
+  "messages": [],
+  "status": "merged",
+  "filePath": "src/components/generated/Name.tsx",
+  "routePath": "/showcase/Name",
+  "createdAt": "2026-01-01T00:00:00Z",
+  "updatedAt": "2026-01-01T00:00:00Z"
+}
+```
+
+4. Run `pnpm run generate-routes`.
+5. Open a PR. On next playground load, `bootstrapSeeds` copies the design into
+   `data/creations/` for the home grid.
+
+Alternatively: drop the component in `generated/`, then use **Import from repo** on home
+(calls `importGeneratedModule`).
 
 ---
 

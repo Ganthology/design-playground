@@ -10,7 +10,7 @@ import {
   Loader2,
   Sliders,
 } from 'lucide-react'
-import { getCreation, saveCreation } from '../server/creations'
+import { getCreation, getPromoteEnabled, saveCreation } from '../server/creations'
 import { generateDesign } from '../server/generate'
 import { promoteCreation } from '../server/promote'
 import { PreviewFrame } from '../components/PreviewFrame'
@@ -18,14 +18,24 @@ import { CommandRail } from '../components/BottomBar'
 import { CodePanel } from '../components/CodePanel'
 import { TweakPanel } from '../components/TweakPanel'
 import { STARTER_CODE, type ChatMessage, type Creation } from '../lib/types'
-import { controlDefaults, reconcileConfig, type Control, type ConfigValues, type JsonValue } from '../lib/controls'
+import {
+  controlDefaults,
+  reconcileConfig,
+  type Control,
+  type ConfigValues,
+  type JsonValue,
+} from '../lib/controls'
 
 export const Route = createFileRoute('/c/$id')({
   loader: async ({ params }) => {
-    const creation = await getCreation({ data: params.id })
+    const [creation, promoteEnabled] = await Promise.all([
+      getCreation({ data: params.id }),
+      getPromoteEnabled(),
+    ])
     if (!creation) throw redirect({ to: '/' })
-    return creation
+    return { creation, promoteEnabled }
   },
+  staleTime: 30_000,
   component: Editor,
 })
 
@@ -36,7 +46,7 @@ const STATUS_COLOR: Record<Creation['status'], string> = {
 }
 
 function Editor() {
-  const loaded = Route.useLoaderData()
+  const { creation: loaded, promoteEnabled } = Route.useLoaderData()
   const [c, setC] = React.useState<Creation>(loaded)
   const cRef = React.useRef(c)
   cRef.current = c
@@ -48,24 +58,43 @@ function Editor() {
   const [showTweak, setShowTweak] = React.useState(false)
   const [controls, setControls] = React.useState<Control[]>([])
   const [notice, setNotice] = React.useState<string | null>(null)
+  /** Live preview config — updated every slider tick without re-rendering chrome. */
+  const [previewConfig, setPreviewConfig] = React.useState<ConfigValues>(
+    () => (loaded.config as ConfigValues) ?? {},
+  )
+  const previewConfigRef = React.useRef(previewConfig)
+  previewConfigRef.current = previewConfig
 
-  const config: ConfigValues = (c.config as ConfigValues) ?? {}
   const inputRef = React.useRef<HTMLInputElement>(null)
   const saveTimer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const chromeTimer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const repairedFor = React.useRef<string | null>(null)
+  const expectRepair = React.useRef(false)
 
   React.useEffect(() => {
     if (loaded.messages.length === 0) inputRef.current?.focus()
   }, [loaded.messages.length])
 
+  async function persist(next: Creation) {
+    try {
+      await saveCreation({ data: next })
+    } catch (e) {
+      setNotice(`Save failed: ${e instanceof Error ? e.message : String(e)}`)
+    }
+  }
+
   function patch(partial: Partial<Creation>, save: 'now' | 'debounce' | 'skip' = 'now') {
     const next = { ...cRef.current, ...partial, updatedAt: new Date().toISOString() }
     cRef.current = next
     setC(next)
+    if (partial.config) {
+      setPreviewConfig((partial.config as ConfigValues) ?? {})
+    }
     if (save === 'now') {
-      void saveCreation({ data: next })
+      void persist(next)
     } else if (save === 'debounce') {
       clearTimeout(saveTimer.current)
-      saveTimer.current = setTimeout(() => void saveCreation({ data: cRef.current }), 500)
+      saveTimer.current = setTimeout(() => void persist(cRef.current), 500)
     }
   }
 
@@ -75,6 +104,8 @@ function Editor() {
     setBusy(true)
     setNotice(null)
     setPrompt('')
+    repairedFor.current = null
+    expectRepair.current = false
     try {
       const currentCode = cRef.current.code === STARTER_CODE ? undefined : cRef.current.code
       const result = await generateDesign({
@@ -85,8 +116,13 @@ function Editor() {
         { role: 'user', content: p },
         { role: 'assistant', content: result.assistant },
       ]
+      expectRepair.current = true
       patch({ code: result.code, messages, title: cRef.current.title || result.title || '' })
       if (result.mocked) setNotice('No OPENAI_API_KEY set — showing a mock component.')
+      // Only auto-repair sandbox errors from this generation briefly.
+      window.setTimeout(() => {
+        expectRepair.current = false
+      }, 4000)
     } catch (e) {
       setNotice(`Generation failed: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
@@ -101,7 +137,17 @@ function Editor() {
     try {
       const res = await promoteCreation({ data: cRef.current.id })
       if (res.ok) {
-        patch({ status: 'pr-open', prUrl: res.prUrl, routePath: res.routePath }, 'skip')
+        const next = {
+          ...cRef.current,
+          status: 'pr-open' as const,
+          prUrl: res.prUrl,
+          routePath: res.routePath,
+          branch: res.branch,
+          updatedAt: new Date().toISOString(),
+        }
+        cRef.current = next
+        setC(next)
+        await persist(next)
       } else {
         setNotice(`Couldn't open the PR: ${res.error}`)
       }
@@ -112,25 +158,81 @@ function Editor() {
     }
   }
 
-  // The design reports its own controls when it loads; keep values for controls
-  // that still exist, adopt new defaults, drop stale ones.
   const handleControls = React.useCallback((next: Control[], defaults: ConfigValues) => {
     setControls(next)
     const merged = reconcileConfig(next, defaults, (cRef.current.config as ConfigValues) ?? {})
-    patch({ config: merged }, 'debounce')
+    previewConfigRef.current = merged
+    setPreviewConfig(merged)
+    const creation = { ...cRef.current, config: merged, updatedAt: new Date().toISOString() }
+    cRef.current = creation
+    clearTimeout(chromeTimer.current)
+    chromeTimer.current = setTimeout(() => {
+      setC({ ...cRef.current })
+      void persist(cRef.current)
+    }, 400)
   }, [])
 
   function setControlValue(id: string, value: JsonValue) {
-    patch({ config: { ...((cRef.current.config as ConfigValues) ?? {}), [id]: value } }, 'debounce')
+    const merged = { ...previewConfigRef.current, [id]: value }
+    previewConfigRef.current = merged
+    setPreviewConfig(merged)
+    cRef.current = {
+      ...cRef.current,
+      config: merged,
+      updatedAt: new Date().toISOString(),
+    }
+    // Debounce chrome re-render + disk save; PreviewFrame gets previewConfig immediately.
+    clearTimeout(chromeTimer.current)
+    chromeTimer.current = setTimeout(() => {
+      setC({ ...cRef.current })
+      void persist(cRef.current)
+    }, 400)
   }
 
   function resetControls() {
-    patch({ config: controlDefaults(controls) }, 'now')
+    const defaults = controlDefaults(controls)
+    previewConfigRef.current = defaults
+    setPreviewConfig(defaults)
+    patch({ config: defaults }, 'now')
   }
+
+  const handlePreviewError = React.useCallback(
+    async (message: string) => {
+      if (!expectRepair.current || busy || repairedFor.current === cRef.current.code) return
+      expectRepair.current = false
+      repairedFor.current = cRef.current.code
+      setBusy(true)
+      setNotice('Sandbox error — asking the model to repair…')
+      try {
+        const result = await generateDesign({
+          data: {
+            prompt: `The preview sandbox threw this error. Fix the component so it runs cleanly.\n\nError:\n${message}`,
+            currentCode: cRef.current.code,
+            history: cRef.current.messages,
+            repair: true,
+          },
+        })
+        const messages: ChatMessage[] = [
+          ...cRef.current.messages,
+          {
+            role: 'user',
+            content: `Repair sandbox error: ${message}`,
+          },
+          { role: 'assistant', content: result.assistant },
+        ]
+        patch({ code: result.code, messages })
+        setNotice(null)
+      } catch (e) {
+        setNotice(`Repair failed: ${e instanceof Error ? e.message : String(e)}`)
+      } finally {
+        setBusy(false)
+      }
+    },
+    [busy],
+  )
 
   return (
     <main className="dot-grid relative h-screen w-full overflow-hidden">
-      {/* top-left: back + editable filename + status */}
       <div className="fixed left-4 top-4 z-30 flex items-center gap-2">
         <Link
           to="/"
@@ -152,7 +254,6 @@ function Editor() {
         </div>
       </div>
 
-      {/* top-right: tweak + promote / PR links (slides aside when the panel opens) */}
       <div
         className={`fixed top-4 z-40 flex items-center gap-2 transition-[right] duration-300 ${
           showTweak ? 'right-[336px]' : 'right-4'
@@ -169,7 +270,7 @@ function Editor() {
           <Sliders className="size-4" strokeWidth={1.75} />
           Tweak
         </button>
-        {c.status === 'draft' ? (
+        {c.status === 'draft' && promoteEnabled ? (
           <button
             type="button"
             onClick={promote}
@@ -179,7 +280,7 @@ function Editor() {
             {promoting ? <Loader2 className="size-4 animate-spin" /> : <GitPullRequest className="size-4" strokeWidth={1.75} />}
             {promoting ? 'Opening PR…' : 'Create PR'}
           </button>
-        ) : (
+        ) : c.status !== 'draft' ? (
           <>
             {c.prUrl && (
               <a
@@ -205,26 +306,30 @@ function Editor() {
               </a>
             )}
           </>
-        )}
+        ) : null}
       </div>
 
-      {/* the artboard */}
       <div
         className={`absolute inset-0 flex items-center justify-center px-6 pb-28 pt-20 transition-[padding] duration-300 ${
           showTweak ? 'pr-[344px]' : ''
         }`}
       >
         <div className="reg-marks relative h-full max-h-[820px] w-full max-w-5xl">
-          <div className="size-full overflow-hidden rounded-2xl border border-line bg-white shadow-[0_24px_60px_rgba(24,24,27,0.10)]">
-            {busy ? (
-              <div className="shimmer relative grid size-full place-items-center">
+          <div className="relative size-full overflow-hidden rounded-2xl border border-line bg-white shadow-[0_24px_60px_rgba(24,24,27,0.10)]">
+            <PreviewFrame
+              code={c.code}
+              interactive
+              config={previewConfig}
+              onControls={handleControls}
+              onError={handlePreviewError}
+            />
+            {busy && (
+              <div className="shimmer absolute inset-0 z-10 grid place-items-center bg-white/70 backdrop-blur-[2px]">
                 <div className="flex items-center gap-2 text-ink-soft">
                   <Loader2 className="size-4 animate-spin" />
                   <span className="label-mono">designing…</span>
                 </div>
               </div>
-            ) : (
-              <PreviewFrame code={c.code} interactive config={config} onControls={handleControls} />
             )}
           </div>
         </div>
@@ -233,7 +338,7 @@ function Editor() {
       {showTweak && (
         <TweakPanel
           controls={controls}
-          values={config}
+          values={previewConfig}
           onChange={setControlValue}
           onReset={resetControls}
           onClose={() => setShowTweak(false)}
@@ -250,9 +355,14 @@ function Editor() {
         </div>
       )}
 
-      {/* command rail: talk to the agent */}
       <CommandRail className="w-[min(680px,calc(100vw-2rem))] pl-2 pr-2">
-        <form onSubmit={(e) => { e.preventDefault(); void send() }} className="flex flex-1 items-center gap-1.5">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            void send()
+          }}
+          className="flex flex-1 items-center gap-1.5"
+        >
           <input
             ref={inputRef}
             value={prompt}
