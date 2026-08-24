@@ -1,5 +1,4 @@
 import React from 'react'
-import { compileSandbox } from '../lib/compileSandbox'
 import type { Control, ConfigValues } from '../lib/controls'
 
 type Props = {
@@ -134,6 +133,8 @@ export function PreviewFrame({
     let cancelled = false
 
     void (async () => {
+      // Dynamic import: esbuild-wasm must stay out of the Worker / SSR graph.
+      const { compileSandbox } = await import('../lib/compileSandbox')
       const result = await compileSandbox(code)
       if (cancelled || gen !== compileGen.current) return
       if (!result.ok) {

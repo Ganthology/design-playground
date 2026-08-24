@@ -1,3 +1,7 @@
+/**
+ * Browser-only TSX compiler for draft previews.
+ * SSR aliases `esbuild-wasm` to a stub so the 13 MiB wasm never enters the Worker.
+ */
 import * as esbuild from 'esbuild-wasm'
 import wasmURL from 'esbuild-wasm/esbuild.wasm?url'
 import { toSandbox } from './parse'
